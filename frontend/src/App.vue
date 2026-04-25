@@ -22,8 +22,7 @@
         :prizes="prizes"
         :is-spinning="isSpinning"
         :rotation="rotation"
-        @spin-start="handleSpinStart"
-        @spin-end="handleSpinEnd"
+        @spin-start="startSpin"
       />
     </div>
     
@@ -121,9 +120,7 @@ const startSpin = () => {
   
   points.value -= spinCost
   isSpinning.value = true
-}
-
-const handleSpinStart = () => {
+  
   const randomIndex = Math.floor(Math.random() * prizes.value.length)
   const segmentAngle = 360 / prizes.value.length
   const targetAngle = randomIndex * segmentAngle + (segmentAngle / 2)
@@ -139,11 +136,11 @@ const handleSpinStart = () => {
   if (resultPrize.value.name === '100积分') {
     points.value += 100
   }
-}
-
-const handleSpinEnd = () => {
-  isSpinning.value = false
-  showResult.value = true
+  
+  setTimeout(() => {
+    isSpinning.value = false
+    showResult.value = true
+  }, 4200)
 }
 
 const closeResult = () => {

@@ -1,5 +1,31 @@
 <template>
   <div class="wheel-wrapper">
+    <div class="pointer-outer">
+      <svg class="pointer-svg" viewBox="0 0 60 80" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <linearGradient id="pointerGradientOuter" x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" style="stop-color:#ffd700;stop-opacity:1" />
+            <stop offset="100%" style="stop-color:#ff8c00;stop-opacity:1" />
+          </linearGradient>
+          <filter id="pointerGlowOuter">
+            <feGaussianBlur stdDeviation="4" result="coloredBlur"/>
+            <feMerge>
+              <feMergeNode in="coloredBlur"/>
+              <feMergeNode in="SourceGraphic"/>
+            </feMerge>
+          </filter>
+        </defs>
+        <path 
+          d="M30 80 L60 55 Q60 30 50 15 L30 0 L10 15 Q0 30 0 55 Z" 
+          fill="url(#pointerGradientOuter)" 
+          stroke="#fff" 
+          stroke-width="2"
+          filter="url(#pointerGlowOuter)"
+        />
+        <circle cx="30" cy="45" r="12" fill="#fff" opacity="0.3"/>
+      </svg>
+    </div>
+    
     <div class="wheel-border">
       <div class="decorative-lights">
         <div 
@@ -118,32 +144,6 @@
             >
               抽奖
             </text>
-          </svg>
-        </div>
-        
-        <div class="pointer">
-          <svg viewBox="0 0 60 80" xmlns="http://www.w3.org/2000/svg">
-            <defs>
-              <linearGradient id="pointerGradient" x1="0%" y1="0%" x2="100%" y2="100%">
-                <stop offset="0%" style="stop-color:#ffd700;stop-opacity:1" />
-                <stop offset="100%" style="stop-color:#ff8c00;stop-opacity:1" />
-              </linearGradient>
-              <filter id="pointerGlow">
-                <feGaussianBlur stdDeviation="4" result="coloredBlur"/>
-                <feMerge>
-                  <feMergeNode in="coloredBlur"/>
-                  <feMergeNode in="SourceGraphic"/>
-                </feMerge>
-              </filter>
-            </defs>
-            <path 
-              d="M30 0 L60 25 Q60 50 50 65 L30 80 L10 65 Q0 50 0 25 Z" 
-              fill="url(#pointerGradient)" 
-              stroke="#fff" 
-              stroke-width="2"
-              filter="url(#pointerGlow)"
-            />
-            <circle cx="30" cy="35" r="12" fill="#fff" opacity="0.3"/>
           </svg>
         </div>
       </div>
@@ -274,10 +274,36 @@ onUnmounted(() => {
 .wheel-wrapper {
   position: relative;
   width: 450px;
-  height: 450px;
+  height: 480px;
   display: flex;
-  justify-content: center;
+  flex-direction: column;
+  justify-content: flex-start;
   align-items: center;
+  padding-top: 30px;
+}
+
+.pointer-outer {
+  position: relative;
+  width: 50px;
+  height: 60px;
+  z-index: 1000;
+  margin-bottom: -10px;
+  filter: drop-shadow(0 4px 8px rgba(0, 0, 0, 0.5));
+  animation: pointerPulse 1.5s ease-in-out infinite;
+}
+
+@keyframes pointerPulse {
+  0%, 100% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(1.05);
+  }
+}
+
+.pointer-svg {
+  width: 100%;
+  height: 100%;
 }
 
 .wheel-border {
@@ -346,17 +372,6 @@ onUnmounted(() => {
   text-shadow: 1px 1px 2px rgba(0, 0, 0, 0.8);
 }
 
-.pointer {
-  position: absolute;
-  top: -20px;
-  left: 50%;
-  transform: translateX(-50%);
-  width: 50px;
-  height: 70px;
-  z-index: 100;
-  filter: drop-shadow(0 4px 8px rgba(0, 0, 0, 0.5));
-}
-
 .spin-trigger {
   position: absolute;
   top: 50%;
@@ -396,18 +411,18 @@ onUnmounted(() => {
 @media (max-width: 768px) {
   .wheel-wrapper {
     width: 350px;
-    height: 350px;
+    height: 380px;
+    padding-top: 20px;
+  }
+  
+  .pointer-outer {
+    width: 40px;
+    height: 50px;
   }
   
   .wheel-border {
     width: 330px;
     height: 330px;
-  }
-  
-  .pointer {
-    width: 40px;
-    height: 56px;
-    top: -15px;
   }
   
   .center-button {
