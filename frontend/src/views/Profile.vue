@@ -1,0 +1,561 @@
+<template>
+  <div class="profile-container">
+    <div class="stars-bg">
+      <div v-for="i in 50" :key="i" class="star" :style="getStarStyle(i)"></div>
+    </div>
+    
+    <nav class="navbar">
+      <div class="nav-left">
+        <h1 class="logo glow-text">👤 个人中心</h1>
+      </div>
+      <div class="nav-right">
+        <router-link to="/lottery" class="nav-link">返回抽奖</router-link>
+        <router-link v-if="userStore.isAdmin" to="/admin" class="nav-link">后台管理</router-link>
+        <button @click="handleLogout" class="logout-button">退出</button>
+      </div>
+    </nav>
+    
+    <div class="main-content">
+      <div class="profile-card">
+        <div class="profile-header">
+          <div class="avatar">
+            <span class="avatar-text">{{ userStore.user?.username?.charAt(0)?.toUpperCase() }}</span>
+          </div>
+          <div class="profile-info">
+            <h2 class="username">{{ userStore.user?.username }}</h2>
+            <p class="phone">📱 {{ userStore.user?.phone }}</p>
+          </div>
+        </div>
+        
+        <div class="points-section">
+          <div class="points-display">
+            <span class="points-icon">💎</span>
+            <span class="points-value">{{ userStore.points }}</span>
+            <span class="points-label">积分</span>
+          </div>
+          <p class="points-hint">每次抽奖消耗 10 积分</p>
+        </div>
+        
+        <div class="stats-section">
+          <h3 class="section-title">📊 统计信息</h3>
+          <div class="stats-grid">
+            <div class="stat-item">
+              <span class="stat-value">{{ lotteryStats.totalSpins }}</span>
+              <span class="stat-label">抽奖次数</span>
+            </div>
+            <div class="stat-item">
+              <span class="stat-value">{{ lotteryStats.totalPointsSpent }}</span>
+              <span class="stat-label">消耗积分</span>
+            </div>
+            <div class="stat-item">
+              <span class="stat-value">{{ lotteryStats.totalPointsEarned }}</span>
+              <span class="stat-label">获得积分</span>
+            </div>
+          </div>
+        </div>
+      </div>
+      
+      <div class="history-card">
+        <h3 class="section-title">🎫 抽奖记录</h3>
+        
+        <div v-if="lotteryRecords.length === 0" class="empty-state">
+          <p>暂无抽奖记录</p>
+          <router-link to="/lottery" class="go-lottery">去抽奖</router-link>
+        </div>
+        
+        <div v-else class="history-list">
+          <div 
+            v-for="record in lotteryRecords" 
+            :key="record.id" 
+            class="history-item"
+          >
+            <div class="record-left">
+              <span class="record-prize">{{ getPrizeEmoji(record.prize_name) }} {{ record.prize_name }}</span>
+              <span class="record-time">{{ formatTime(record.created_at) }}</span>
+            </div>
+            <div class="record-right">
+              <span class="record-spent">-{{ record.points_spent }}</span>
+              <span v-if="record.points_earned > 0" class="record-earned">+{{ record.points_earned }}</span>
+            </div>
+          </div>
+        </div>
+        
+        <div v-if="hasMoreRecords" class="load-more">
+          <button 
+            @click="loadMoreRecords" 
+            :disabled="isLoadingRecords"
+            class="load-button"
+          >
+            {{ isLoadingRecords ? '加载中...' : '加载更多' }}
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+</template>
+
+<script setup lang="ts">
+import { ref, onMounted, computed } from 'vue'
+import { useRouter } from 'vue-router'
+import { useUserStore } from '../stores/userStore'
+import { LotteryRecord as LotteryRecordType } from '../types'
+import api from '../api'
+
+const router = useRouter()
+const userStore = useUserStore()
+
+const lotteryRecords = ref<LotteryRecordType[]>([])
+const isLoadingRecords = ref(false)
+const currentPage = ref(1)
+const hasMoreRecords = ref(true)
+
+const lotteryStats = computed(() => {
+  const totalSpins = lotteryRecords.value.length
+  const totalPointsSpent = lotteryRecords.value.reduce((sum, r) => sum + r.points_spent, 0)
+  const totalPointsEarned = lotteryRecords.value.reduce((sum, r) => sum + r.points_earned, 0)
+  return {
+    totalSpins,
+    totalPointsSpent,
+    totalPointsEarned
+  }
+})
+
+const getStarStyle = (i: number) => {
+  const left = Math.random() * 100
+  const top = Math.random() * 100
+  const delay = Math.random() * 3
+  const size = Math.random() * 3 + 1
+  return {
+    left: `${left}%`,
+    top: `${top}%`,
+    animationDelay: `${delay}s`,
+    width: `${size}px`,
+    height: `${size}px`
+  }
+}
+
+const prizeEmojis: { [key: string]: string } = {
+  '苹果手机': '📱',
+  '华为手机': '📲',
+  '苹果笔记本电脑': '💻',
+  '1000元现金': '💰',
+  '布娃娃': '🧸',
+  '赛车玩具': '🏎️',
+  '水杯': '🥤',
+  '手链': '📿',
+  '羽绒服': '🧥',
+  '100积分': '🎟️'
+}
+
+const getPrizeEmoji = (prizeName: string) => {
+  return prizeEmojis[prizeName] || '🎁'
+}
+
+const formatTime = (timeStr: string) => {
+  const date = new Date(timeStr)
+  return date.toLocaleString('zh-CN')
+}
+
+const fetchLotteryRecords = async (page: number = 1, append: boolean = false) => {
+  if (isLoadingRecords.value) return
+  
+  isLoadingRecords.value = true
+  try {
+    const response = await api.get('/lottery/history', {
+      params: {
+        page,
+        page_size: 20
+      }
+    })
+    
+    const data = response.data.data
+    if (append) {
+      lotteryRecords.value = [...lotteryRecords.value, ...data]
+    } else {
+      lotteryRecords.value = data
+    }
+    
+    hasMoreRecords.value = data.length === 20
+  } catch (err) {
+    console.error('Failed to fetch lottery records:', err)
+  } finally {
+    isLoadingRecords.value = false
+  }
+}
+
+const loadMoreRecords = () => {
+  currentPage.value += 1
+  fetchLotteryRecords(currentPage.value, true)
+}
+
+const handleLogout = () => {
+  userStore.logout()
+  router.push('/login')
+}
+
+onMounted(() => {
+  fetchLotteryRecords()
+})
+</script>
+
+<style scoped>
+.profile-container {
+  position: relative;
+  width: 100%;
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  z-index: 1;
+}
+
+.stars-bg {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 0;
+}
+
+.star {
+  position: absolute;
+  background: white;
+  border-radius: 50%;
+  animation: twinkle 2s infinite alternate;
+}
+
+@keyframes twinkle {
+  0% {
+    opacity: 0.3;
+    transform: scale(1);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1.2);
+  }
+}
+
+.navbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 15px 30px;
+  background: rgba(26, 26, 46, 0.9);
+  border-bottom: 2px solid rgba(255, 215, 0, 0.3);
+  position: sticky;
+  top: 0;
+  z-index: 100;
+}
+
+.logo {
+  font-size: 1.5rem;
+  color: #ffd700;
+  margin: 0;
+  letter-spacing: 1px;
+}
+
+.nav-right {
+  display: flex;
+  align-items: center;
+  gap: 15px;
+}
+
+.nav-link {
+  color: #e0e0e0;
+  text-decoration: none;
+  padding: 8px 15px;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  border-radius: 20px;
+  transition: all 0.3s ease;
+  font-size: 0.9rem;
+}
+
+.nav-link:hover {
+  background: rgba(255, 255, 255, 0.1);
+  border-color: rgba(255, 215, 0, 0.5);
+}
+
+.logout-button {
+  padding: 8px 20px;
+  background: transparent;
+  color: #ff6b6b;
+  border: 1px solid rgba(255, 107, 107, 0.5);
+  border-radius: 20px;
+  cursor: pointer;
+  transition: all 0.3s ease;
+  font-size: 0.9rem;
+}
+
+.logout-button:hover {
+  background: rgba(255, 107, 107, 0.1);
+}
+
+.main-content {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 30px 20px;
+  gap: 20px;
+}
+
+.profile-card {
+  background: linear-gradient(135deg, rgba(26, 26, 46, 0.95) 0%, rgba(22, 33, 62, 0.95) 100%);
+  padding: 30px;
+  border-radius: 20px;
+  border: 2px solid rgba(255, 215, 0, 0.3);
+  width: 100%;
+  max-width: 500px;
+}
+
+.profile-header {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  margin-bottom: 25px;
+  padding-bottom: 25px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.avatar {
+  width: 80px;
+  height: 80px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #ffd700 0%, #ff8c00 100%);
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  box-shadow: 0 0 20px rgba(255, 215, 0, 0.4);
+}
+
+.avatar-text {
+  font-size: 2.5rem;
+  font-weight: bold;
+  color: #1a1a2e;
+}
+
+.profile-info h2 {
+  color: #fff;
+  font-size: 1.5rem;
+  margin-bottom: 5px;
+}
+
+.profile-info .phone {
+  color: #a0a0a0;
+  font-size: 0.95rem;
+}
+
+.points-section {
+  text-align: center;
+  margin-bottom: 25px;
+  padding: 20px;
+  background: linear-gradient(135deg, rgba(102, 126, 234, 0.2) 0%, rgba(118, 75, 162, 0.2) 100%);
+  border-radius: 15px;
+  border: 1px solid rgba(102, 126, 234, 0.3);
+}
+
+.points-display {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+}
+
+.points-icon {
+  font-size: 1.5rem;
+}
+
+.points-value {
+  font-size: 2.5rem;
+  font-weight: bold;
+  color: #ffd700;
+}
+
+.points-label {
+  color: #e0e0e0;
+  font-size: 1rem;
+}
+
+.points-hint {
+  color: #a0a0a0;
+  font-size: 0.85rem;
+  margin-top: 8px;
+}
+
+.section-title {
+  color: #ffd700;
+  font-size: 1.2rem;
+  margin-bottom: 15px;
+}
+
+.stats-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 15px;
+}
+
+.stat-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 15px;
+  background: rgba(255, 255, 255, 0.05);
+  border-radius: 10px;
+}
+
+.stat-value {
+  font-size: 1.8rem;
+  font-weight: bold;
+  color: #fff;
+}
+
+.stat-label {
+  color: #a0a0a0;
+  font-size: 0.85rem;
+  margin-top: 5px;
+}
+
+.history-card {
+  background: linear-gradient(135deg, rgba(26, 26, 46, 0.95) 0%, rgba(22, 33, 62, 0.95) 100%);
+  padding: 30px;
+  border-radius: 20px;
+  border: 2px solid rgba(255, 215, 0, 0.3);
+  width: 100%;
+  max-width: 600px;
+}
+
+.empty-state {
+  text-align: center;
+  padding: 40px 20px;
+  color: #a0a0a0;
+}
+
+.empty-state p {
+  margin-bottom: 20px;
+}
+
+.go-lottery {
+  display: inline-block;
+  padding: 10px 30px;
+  background: linear-gradient(135deg, #ffd700 0%, #ff8c00 100%);
+  color: #1a1a2e;
+  text-decoration: none;
+  border-radius: 25px;
+  font-weight: bold;
+  transition: all 0.3s ease;
+}
+
+.go-lottery:hover {
+  transform: scale(1.05);
+}
+
+.history-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.history-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 15px;
+  background: rgba(255, 255, 255, 0.05);
+  border-radius: 10px;
+  transition: all 0.3s ease;
+}
+
+.history-item:hover {
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.record-left {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.record-prize {
+  color: #fff;
+  font-size: 1rem;
+}
+
+.record-time {
+  color: #a0a0a0;
+  font-size: 0.8rem;
+}
+
+.record-right {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 5px;
+}
+
+.record-spent {
+  color: #ff6b6b;
+  font-weight: 500;
+}
+
+.record-earned {
+  color: #22c55e;
+  font-weight: 500;
+}
+
+.load-more {
+  text-align: center;
+  margin-top: 20px;
+}
+
+.load-button {
+  padding: 12px 40px;
+  background: transparent;
+  color: #ffd700;
+  border: 1px solid rgba(255, 215, 0, 0.5);
+  border-radius: 25px;
+  cursor: pointer;
+  transition: all 0.3s ease;
+  font-size: 0.95rem;
+}
+
+.load-button:hover:not(:disabled) {
+  background: rgba(255, 215, 0, 0.1);
+}
+
+.load-button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+@media (max-width: 768px) {
+  .navbar {
+    flex-direction: column;
+    gap: 15px;
+    padding: 15px 20px;
+  }
+  
+  .nav-right {
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+  
+  .logo {
+    font-size: 1.2rem;
+  }
+  
+  .profile-card,
+  .history-card {
+    padding: 20px;
+  }
+  
+  .stats-grid {
+    grid-template-columns: 1fr;
+  }
+  
+  .stat-item {
+    flex-direction: row;
+    justify-content: space-between;
+  }
+}
+</style>
