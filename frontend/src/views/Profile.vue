@@ -27,13 +27,16 @@
           </div>
         </div>
         
-        <div class="points-section">
-          <div class="points-display">
-            <span class="points-icon">💎</span>
-            <span class="points-value">{{ userStore.points }}</span>
-            <span class="points-label">积分</span>
+        <div class="diamonds-section">
+          <div class="diamonds-display">
+            <span class="diamonds-icon">💎</span>
+            <span class="diamonds-value">{{ userStore.diamonds.toLocaleString() }}</span>
+            <span class="diamonds-label">钻石</span>
           </div>
-          <p class="points-hint">每次抽奖消耗 10 积分</p>
+          <button class="purchase-button" @click="openPurchaseModal">
+            💎 充值钻石
+          </button>
+          <p class="diamonds-hint">每次抽奖消耗 1,000 钻石</p>
         </div>
         
         <div class="stats-section">
@@ -44,12 +47,12 @@
               <span class="stat-label">抽奖次数</span>
             </div>
             <div class="stat-item">
-              <span class="stat-value">{{ lotteryStats.totalPointsSpent }}</span>
-              <span class="stat-label">消耗积分</span>
+              <span class="stat-value">{{ lotteryStats.totalDiamondsSpent.toLocaleString() }}</span>
+              <span class="stat-label">消耗钻石</span>
             </div>
             <div class="stat-item">
-              <span class="stat-value">{{ lotteryStats.totalPointsEarned }}</span>
-              <span class="stat-label">获得积分</span>
+              <span class="stat-value">{{ lotteryStats.totalDiamondsEarned.toLocaleString() }}</span>
+              <span class="stat-label">获得钻石</span>
             </div>
           </div>
         </div>
@@ -74,8 +77,8 @@
               <span class="record-time">{{ formatTime(record.created_at) }}</span>
             </div>
             <div class="record-right">
-              <span class="record-spent">-{{ record.points_spent }}</span>
-              <span v-if="record.points_earned > 0" class="record-earned">+{{ record.points_earned }}</span>
+              <span class="record-spent">-{{ record.diamonds_spent.toLocaleString() }}</span>
+              <span v-if="record.diamonds_earned > 0" class="record-earned">+{{ record.diamonds_earned.toLocaleString() }}</span>
             </div>
           </div>
         </div>
@@ -91,6 +94,11 @@
         </div>
       </div>
     </div>
+    
+    <PurchaseDiamondsModal 
+      v-model:visible="showPurchaseModal"
+      @success="handlePurchaseSuccess"
+    />
   </div>
 </template>
 
@@ -99,6 +107,7 @@ import { ref, onMounted, computed } from 'vue'
 import { useRouter } from 'vue-router'
 import { useUserStore } from '../stores/userStore'
 import { LotteryRecord as LotteryRecordType } from '../types'
+import PurchaseDiamondsModal from '../components/PurchaseDiamondsModal.vue'
 import api from '../api'
 
 const router = useRouter()
@@ -108,15 +117,16 @@ const lotteryRecords = ref<LotteryRecordType[]>([])
 const isLoadingRecords = ref(false)
 const currentPage = ref(1)
 const hasMoreRecords = ref(true)
+const showPurchaseModal = ref(false)
 
 const lotteryStats = computed(() => {
   const totalSpins = lotteryRecords.value.length
-  const totalPointsSpent = lotteryRecords.value.reduce((sum, r) => sum + r.points_spent, 0)
-  const totalPointsEarned = lotteryRecords.value.reduce((sum, r) => sum + r.points_earned, 0)
+  const totalDiamondsSpent = lotteryRecords.value.reduce((sum, r) => sum + r.diamonds_spent, 0)
+  const totalDiamondsEarned = lotteryRecords.value.reduce((sum, r) => sum + r.diamonds_earned, 0)
   return {
     totalSpins,
-    totalPointsSpent,
-    totalPointsEarned
+    totalDiamondsSpent,
+    totalDiamondsEarned
   }
 })
 
@@ -144,7 +154,7 @@ const prizeEmojis: { [key: string]: string } = {
   '水杯': '🥤',
   '手链': '📿',
   '羽绒服': '🧥',
-  '100积分': '🎟️'
+  '1000钻石': '💎'
 }
 
 const getPrizeEmoji = (prizeName: string) => {
@@ -154,6 +164,14 @@ const getPrizeEmoji = (prizeName: string) => {
 const formatTime = (timeStr: string) => {
   const date = new Date(timeStr)
   return date.toLocaleString('zh-CN')
+}
+
+const openPurchaseModal = () => {
+  showPurchaseModal.value = true
+}
+
+const handlePurchaseSuccess = () => {
+  userStore.refreshUserInfo()
 }
 
 const fetchLotteryRecords = async (page: number = 1, append: boolean = false) => {
@@ -346,7 +364,7 @@ onMounted(() => {
   font-size: 0.95rem;
 }
 
-.points-section {
+.diamonds-section {
   text-align: center;
   margin-bottom: 25px;
   padding: 20px;
@@ -355,32 +373,50 @@ onMounted(() => {
   border: 1px solid rgba(102, 126, 234, 0.3);
 }
 
-.points-display {
+.diamonds-display {
   display: flex;
   align-items: center;
   justify-content: center;
   gap: 10px;
+  margin-bottom: 15px;
 }
 
-.points-icon {
+.diamonds-icon {
   font-size: 1.5rem;
 }
 
-.points-value {
+.diamonds-value {
   font-size: 2.5rem;
   font-weight: bold;
   color: #ffd700;
 }
 
-.points-label {
+.diamonds-label {
   color: #e0e0e0;
   font-size: 1rem;
 }
 
-.points-hint {
+.purchase-button {
+  padding: 10px 30px;
+  font-size: 1rem;
+  font-weight: bold;
+  color: #1a1a2e;
+  background: linear-gradient(135deg, #ffd700 0%, #ff8c00 100%);
+  border: none;
+  border-radius: 25px;
+  cursor: pointer;
+  transition: all 0.3s ease;
+  margin-bottom: 10px;
+}
+
+.purchase-button:hover {
+  transform: scale(1.05);
+  box-shadow: 0 5px 20px rgba(255, 215, 0, 0.4);
+}
+
+.diamonds-hint {
   color: #a0a0a0;
   font-size: 0.85rem;
-  margin-top: 8px;
 }
 
 .section-title {

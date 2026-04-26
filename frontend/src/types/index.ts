@@ -2,7 +2,7 @@ export interface User {
   id: number
   username: string
   phone: string
-  points: number
+  diamonds: number
   is_active: boolean
   is_admin: boolean
   created_at: string
@@ -27,8 +27,8 @@ export interface LotteryRecord {
   user_id: number
   prize_id: number | null
   prize_name: string
-  points_spent: number
-  points_earned: number
+  diamonds_spent: number
+  diamonds_earned: number
   created_at: string
   user?: User
 }
@@ -39,9 +39,21 @@ export interface LotteryResult {
   prize_name: string | null
   prize_emoji: string | null
   prize_id: number | null
-  points_spent: number
-  points_earned: number
-  remaining_points: number
+  diamonds_spent: number
+  diamonds_earned: number
+  remaining_diamonds: number
+}
+
+export interface PurchaseDiamondsRequest {
+  amount_yuan: number
+}
+
+export interface PurchaseDiamondsResponse {
+  success: boolean
+  message: string
+  amount_yuan: number
+  diamonds_earned: number
+  total_diamonds: number
 }
 
 export interface PaginatedResponse<T> {
@@ -72,8 +84,8 @@ export interface TokenResponse {
 export interface LotteryStats {
   total_spins: number
   total_users: number
-  total_points_spent: number
-  total_points_earned: number
+  total_diamonds_spent: number
+  total_diamonds_earned: number
   prize_distribution: {
     prize_name: string
     count: number

@@ -56,15 +56,15 @@
           <div class="stat-card">
             <div class="stat-icon">💎</div>
             <div class="stat-info">
-              <span class="stat-value">{{ stats.total_points_spent }}</span>
-              <span class="stat-label">消耗积分</span>
+              <span class="stat-value">{{ stats.total_diamonds_spent.toLocaleString() }}</span>
+              <span class="stat-label">消耗钻石</span>
             </div>
           </div>
           <div class="stat-card">
             <div class="stat-icon">🎁</div>
             <div class="stat-info">
-              <span class="stat-value">{{ stats.total_points_earned }}</span>
-              <span class="stat-label">发放积分</span>
+              <span class="stat-value">{{ stats.total_diamonds_earned.toLocaleString() }}</span>
+              <span class="stat-label">发放钻石</span>
             </div>
           </div>
         </div>
@@ -115,7 +115,7 @@
                 <th>ID</th>
                 <th>用户名</th>
                 <th>手机号</th>
-                <th>积分</th>
+                <th>钻石</th>
                 <th>状态</th>
                 <th>管理员</th>
                 <th>注册时间</th>
@@ -131,10 +131,10 @@
                   <input 
                     v-if="editingUserId === user.id"
                     type="number" 
-                    v-model="editPointsValue"
+                    v-model="editDiamondsValue"
                     class="points-input"
                   />
-                  <span v-else class="points-value">{{ user.points }}</span>
+                  <span v-else class="points-value">{{ user.diamonds.toLocaleString() }}</span>
                 </td>
                 <td>
                   <span class="status-badge" :class="user.is_active ? 'active' : 'inactive'">
@@ -159,9 +159,9 @@
                     <button 
                       v-else
                       class="action-btn edit"
-                      @click="startEditPoints(user)"
+                      @click="startEditDiamonds(user)"
                     >
-                      编辑积分
+                      编辑钻石
                     </button>
                     <button 
                       class="action-btn toggle"
@@ -291,8 +291,8 @@
                 <th>ID</th>
                 <th>用户ID</th>
                 <th>奖品</th>
-                <th>消耗积分</th>
-                <th>获得积分</th>
+                <th>消耗钻石</th>
+                <th>获得钻石</th>
                 <th>抽奖时间</th>
               </tr>
             </thead>
@@ -301,8 +301,8 @@
                 <td>{{ record.id }}</td>
                 <td>{{ record.user_id }}</td>
                 <td>{{ record.prize_name }}</td>
-                <td>{{ record.points_spent }}</td>
-                <td>{{ record.points_earned }}</td>
+                <td>{{ record.diamonds_spent.toLocaleString() }}</td>
+                <td>{{ record.diamonds_earned.toLocaleString() }}</td>
                 <td>{{ formatTime(record.created_at) }}</td>
               </tr>
             </tbody>
@@ -425,8 +425,8 @@ const activeTab = ref<'stats' | 'users' | 'prizes' | 'records'>('stats')
 const stats = ref<LotteryStats>({
   total_spins: 0,
   total_users: 0,
-  total_points_spent: 0,
-  total_points_earned: 0,
+  total_diamonds_spent: 0,
+  total_diamonds_earned: 0,
   prize_distribution: []
 })
 
@@ -436,7 +436,7 @@ const userActiveFilter = ref<boolean | ''>('')
 const userPage = ref(1)
 const userPageSize = 10
 const editingUserId = ref<number | null>(null)
-const editPointsValue = ref(0)
+const editDiamondsValue = ref(0)
 
 const prizes = ref<Prize[]>([])
 const showAddPrizeModal = ref(false)
@@ -525,15 +525,15 @@ const nextUserPage = () => {
   fetchUsers()
 }
 
-const startEditPoints = (user: User) => {
+const startEditDiamonds = (user: User) => {
   editingUserId.value = user.id
-  editPointsValue.value = user.points
+  editDiamondsValue.value = user.diamonds
 }
 
 const saveUserPoints = async (userId: number) => {
   try {
     await api.put(`/users/${userId}`, {
-      points: editPointsValue.value
+      diamonds: editDiamondsValue.value
     })
     editingUserId.value = null
     fetchUsers()

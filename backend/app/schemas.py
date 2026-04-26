@@ -25,7 +25,7 @@ class UserLogin(BaseModel):
 
 class UserResponse(UserBase):
     id: int
-    points: int
+    diamonds: int
     is_active: bool
     is_admin: bool
     created_at: datetime
@@ -37,7 +37,7 @@ class UserResponse(UserBase):
 class UserUpdate(BaseModel):
     username: Optional[str] = Field(None, min_length=2, max_length=50)
     phone: Optional[str] = Field(None, min_length=11, max_length=11)
-    points: Optional[int] = None
+    diamonds: Optional[int] = None
     is_active: Optional[bool] = None
     is_admin: Optional[bool] = None
 
@@ -78,8 +78,8 @@ class LotteryRecordResponse(BaseModel):
     user_id: int
     prize_id: Optional[int]
     prize_name: str
-    points_spent: int
-    points_earned: int
+    diamonds_spent: int
+    diamonds_earned: int
     created_at: datetime
     user: Optional[UserResponse] = None
     
@@ -92,9 +92,26 @@ class LotteryResult(BaseModel):
     prize_name: Optional[str] = None
     prize_emoji: Optional[str] = None
     prize_id: Optional[int] = None
-    points_spent: int = 0
-    points_earned: int = 0
-    remaining_points: int = 0
+    diamonds_spent: int = 0
+    diamonds_earned: int = 0
+    remaining_diamonds: int = 0
+
+class PurchaseDiamondsRequest(BaseModel):
+    amount_yuan: int = Field(..., gt=0, description="购买金额（元）")
+    custom_amount: Optional[int] = Field(None, gt=0, description="自定义金额（元）")
+    
+    @validator('custom_amount')
+    def validate_custom_amount(cls, v, values):
+        if values.get('amount_yuan') == 0 and not v:
+            raise ValueError('请输入购买金额')
+        return v
+
+class PurchaseDiamondsResponse(BaseModel):
+    success: bool
+    message: str
+    amount_yuan: int
+    diamonds_earned: int
+    total_diamonds: int
 
 class Token(BaseModel):
     access_token: str

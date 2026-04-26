@@ -9,15 +9,19 @@
         <h1 class="logo glow-text">🎰 幸运大转盘</h1>
       </div>
       <div class="nav-right">
-        <div class="user-points">
-          <span class="points-icon">💎</span>
-          <span class="points-value">{{ userStore.points }}</span>
-          <span class="points-label">积分</span>
+        <div class="user-diamonds" @click="openPurchaseModal">
+          <span class="diamonds-icon">💎</span>
+          <span class="diamonds-value">{{ userStore.diamonds.toLocaleString() }}</span>
+          <span class="diamonds-label">钻石</span>
+          <span class="plus-icon">+</span>
         </div>
         <div class="user-info">
           <span class="username">{{ userStore.user?.username }}</span>
           <router-link v-if="userStore.isAdmin" to="/admin" class="admin-link">
             后台管理
+          </router-link>
+          <router-link to="/profile" class="profile-link">
+            个人中心
           </router-link>
           <button @click="handleLogout" class="logout-button">
             退出
@@ -28,7 +32,7 @@
     
     <div class="main-content">
       <div class="game-title">
-        <p class="subtitle">点击抽奖，赢取豪华大礼！每次消耗 {{ spinCost }} 积分</p>
+        <p class="subtitle">点击抽奖，赢取豪华大礼！每次消耗 <span class="highlight">{{ spinCost.toLocaleString() }}</span> 钻石</p>
       </div>
       
       <div class="wheel-container">
@@ -43,16 +47,20 @@
       <div class="control-panel">
         <button 
           class="spin-button glow-button"
-          :disabled="isSpinning || userStore.points < spinCost"
+          :disabled="isSpinning || userStore.diamonds < spinCost"
           @click="startSpin"
         >
           <span v-if="!isSpinning">立即抽奖</span>
           <span v-else>抽奖中...</span>
         </button>
         
-        <div v-if="userStore.points < spinCost && !isSpinning" class="warning-text">
-          ⚠️ 积分不足，无法抽奖！
-        </div>
+        <button 
+          v-if="userStore.diamonds < spinCost && !isSpinning"
+          class="purchase-shortcut glow-button"
+          @click="openPurchaseModal"
+        >
+          💎 钻石不足？立即充值
+        </button>
       </div>
       
       <div class="prize-list">
@@ -78,14 +86,19 @@
           <span class="result-emoji">{{ resultPrize?.emoji }}</span>
           <span class="result-name">{{ resultPrize?.name }}</span>
         </div>
-        <div v-if="pointsEarned > 0" class="points-bonus">
-          额外获得 <span class="bonus-amount">{{ pointsEarned }}</span> 积分！
+        <div v-if="diamondsEarned > 0" class="diamonds-bonus">
+          额外获得 <span class="bonus-amount">{{ diamondsEarned.toLocaleString() }}</span> 钻石！
         </div>
         <button class="close-button glow-button" @click="closeResult">
           太棒了！
         </button>
       </div>
     </div>
+    
+    <PurchaseDiamondsModal 
+      v-model:visible="showPurchaseModal"
+      @success="handlePurchaseSuccess"
+    />
   </div>
 </template>
 
@@ -94,19 +107,21 @@ import { ref, onMounted, computed } from 'vue'
 import { useRouter } from 'vue-router'
 import { useUserStore } from '../stores/userStore'
 import LotteryWheel from '../components/LotteryWheel.vue'
+import PurchaseDiamondsModal from '../components/PurchaseDiamondsModal.vue'
 import { Prize, LotteryResult as LotteryResultType } from '../types'
 import api from '../api'
 
 const router = useRouter()
 const userStore = useUserStore()
 
-const spinCost = 10
+const spinCost = 1000
 const isSpinning = ref(false)
 const rotation = ref(0)
 const showResult = ref(false)
+const showPurchaseModal = ref(false)
 const resultPrize = ref<Prize | null>(null)
 const lastWonIndex = ref<number>(-1)
-const pointsEarned = ref(0)
+const diamondsEarned = ref(0)
 
 const prizes = ref<Prize[]>([])
 
@@ -133,8 +148,16 @@ const fetchPrizes = async () => {
   }
 }
 
+const openPurchaseModal = () => {
+  showPurchaseModal.value = true
+}
+
+const handlePurchaseSuccess = () => {
+  userStore.refreshUserInfo()
+}
+
 const startSpin = () => {
-  if (isSpinning.value || userStore.points < spinCost) return
+  if (isSpinning.value || userStore.diamonds < spinCost) return
   handleSpinStart()
 }
 
@@ -158,9 +181,9 @@ const handleSpinStart = async () => {
     rotation.value += rotationNeeded
     lastWonIndex.value = prizeIndex
     resultPrize.value = prizes.value[prizeIndex] || null
-    pointsEarned.value = result.points_earned
+    diamondsEarned.value = result.diamonds_earned
     
-    userStore.updatePoints(result.remaining_points)
+    userStore.updateDiamonds(result.remaining_diamonds)
     
     setTimeout(() => {
       isSpinning.value = false
@@ -176,7 +199,7 @@ const handleSpinStart = async () => {
 const closeResult = () => {
   showResult.value = false
   lastWonIndex.value = -1
-  pointsEarned.value = 0
+  diamondsEarned.value = 0
 }
 
 const handleLogout = () => {
@@ -253,7 +276,7 @@ onMounted(() => {
   gap: 20px;
 }
 
-.user-points {
+.user-diamonds {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -261,19 +284,43 @@ onMounted(() => {
   padding: 10px 20px;
   border-radius: 25px;
   box-shadow: 0 0 15px rgba(102, 126, 234, 0.5);
+  cursor: pointer;
+  transition: all 0.3s ease;
+  position: relative;
 }
 
-.points-icon {
+.user-diamonds:hover {
+  transform: scale(1.05);
+  box-shadow: 0 0 20px rgba(102, 126, 234, 0.7);
+}
+
+.plus-icon {
+  position: absolute;
+  top: -5px;
+  right: -5px;
+  width: 20px;
+  height: 20px;
+  background: linear-gradient(135deg, #ffd700 0%, #ff8c00 100%);
+  color: #1a1a2e;
+  border-radius: 50%;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  font-size: 0.9rem;
+  font-weight: bold;
+}
+
+.diamonds-icon {
   font-size: 1.3rem;
 }
 
-.points-value {
+.diamonds-value {
   font-size: 1.5rem;
   font-weight: bold;
   color: #ffd700;
 }
 
-.points-label {
+.diamonds-label {
   color: #e0e0e0;
   font-size: 0.9rem;
 }
@@ -301,6 +348,21 @@ onMounted(() => {
 
 .admin-link:hover {
   background: rgba(255, 215, 0, 0.1);
+}
+
+.profile-link {
+  color: #e0e0e0;
+  text-decoration: none;
+  padding: 8px 15px;
+  border: 1px solid rgba(255, 255, 255, 0.3);
+  border-radius: 20px;
+  transition: all 0.3s ease;
+  font-size: 0.9rem;
+}
+
+.profile-link:hover {
+  background: rgba(255, 255, 255, 0.1);
+  border-color: rgba(255, 215, 0, 0.5);
 }
 
 .logout-button {
@@ -338,6 +400,11 @@ onMounted(() => {
   text-shadow: 0 0 10px rgba(255, 255, 255, 0.3);
 }
 
+.highlight {
+  color: #ffd700;
+  font-weight: bold;
+}
+
 .wheel-container {
   margin: 20px 0;
   z-index: 1;
@@ -371,13 +438,27 @@ onMounted(() => {
   transform: none !important;
 }
 
-.warning-text {
-  color: #ff6b6b;
-  font-size: 1rem;
-  padding: 10px 20px;
-  background: rgba(255, 107, 107, 0.1);
-  border-radius: 10px;
-  border: 1px solid rgba(255, 107, 107, 0.3);
+.purchase-shortcut {
+  padding: 15px 40px;
+  font-size: 1.1rem;
+  font-weight: bold;
+  color: #1a1a2e;
+  background: linear-gradient(135deg, #a855f7 0%, #7c3aed 100%);
+  border: none;
+  border-radius: 50px;
+  cursor: pointer;
+  text-transform: none;
+  letter-spacing: 0;
+  animation: pulse 2s infinite;
+}
+
+@keyframes pulse {
+  0%, 100% {
+    box-shadow: 0 0 0 0 rgba(168, 85, 247, 0.4);
+  }
+  50% {
+    box-shadow: 0 0 0 15px rgba(168, 85, 247, 0);
+  }
 }
 
 .prize-list {
@@ -521,7 +602,7 @@ onMounted(() => {
   text-shadow: 0 0 15px rgba(255, 255, 255, 0.5);
 }
 
-.points-bonus {
+.diamonds-bonus {
   margin-bottom: 30px;
   padding: 10px 20px;
   background: rgba(34, 197, 94, 0.1);

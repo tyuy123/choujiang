@@ -5,24 +5,25 @@ from typing import Optional, List
 import random
 from app.database import get_db
 from app.models import User, Prize, LotteryRecord
-from app.schemas import LotteryResult, LotteryRecordResponse, PaginatedResponse
+from app.schemas import LotteryResult, LotteryRecordResponse, PaginatedResponse, PurchaseDiamondsRequest, PurchaseDiamondsResponse
 from app.auth import get_current_user, get_current_admin_user
 
 router = APIRouter(prefix="/lottery", tags=["抽奖"])
 
-SPIN_COST = 10
-POINTS_PRIZE_NAME = "100积分"
-POINTS_PRIZE_VALUE = 100
+SPIN_COST = 1000
+DIAMONDS_PRIZE_NAME = "1000钻石"
+DIAMONDS_PRIZE_VALUE = 1000
+DIAMONDS_PER_YUAN = 100
 
 @router.post("/spin", response_model=LotteryResult)
 def spin_lottery(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db)
 ):
-    if current_user.points < SPIN_COST:
+    if current_user.diamonds < SPIN_COST:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail="积分不足，无法抽奖"
+            detail="钻石不足，无法抽奖"
         )
     
     active_prizes = db.query(Prize).filter(
@@ -35,7 +36,7 @@ def spin_lottery(
             detail="暂无可用奖品"
         )
     
-    current_user.points -= SPIN_COST
+    current_user.diamonds -= SPIN_COST
     
     total_probability = sum(p.probability for p in active_prizes)
     random_value = random.random() * total_probability
@@ -51,17 +52,17 @@ def spin_lottery(
     if not selected_prize:
         selected_prize = active_prizes[-1]
     
-    points_earned = 0
-    if selected_prize.name == POINTS_PRIZE_NAME:
-        points_earned = POINTS_PRIZE_VALUE
-        current_user.points += points_earned
+    diamonds_earned = 0
+    if selected_prize.name == DIAMONDS_PRIZE_NAME:
+        diamonds_earned = DIAMONDS_PRIZE_VALUE
+        current_user.diamonds += diamonds_earned
     
     lottery_record = LotteryRecord(
         user_id=current_user.id,
         prize_id=selected_prize.id,
         prize_name=selected_prize.name,
-        points_spent=SPIN_COST,
-        points_earned=points_earned
+        diamonds_spent=SPIN_COST,
+        diamonds_earned=diamonds_earned
     )
     db.add(lottery_record)
     
@@ -74,9 +75,37 @@ def spin_lottery(
         prize_name=selected_prize.name,
         prize_emoji=selected_prize.emoji,
         prize_id=selected_prize.id,
-        points_spent=SPIN_COST,
-        points_earned=points_earned,
-        remaining_points=current_user.points
+        diamonds_spent=SPIN_COST,
+        diamonds_earned=diamonds_earned,
+        remaining_diamonds=current_user.diamonds
+    )
+
+@router.post("/purchase-diamonds", response_model=PurchaseDiamondsResponse)
+def purchase_diamonds(
+    data: PurchaseDiamondsRequest,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db)
+):
+    amount_yuan = data.amount_yuan
+    
+    if amount_yuan <= 0:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="购买金额必须大于0"
+        )
+    
+    diamonds_earned = amount_yuan * DIAMONDS_PER_YUAN
+    
+    current_user.diamonds += diamonds_earned
+    db.commit()
+    db.refresh(current_user)
+    
+    return PurchaseDiamondsResponse(
+        success=True,
+        message=f"成功购买 {diamonds_earned} 钻石！",
+        amount_yuan=amount_yuan,
+        diamonds_earned=diamonds_earned,
+        total_diamonds=current_user.diamonds
     )
 
 @router.get("/history", response_model=PaginatedResponse)
@@ -143,11 +172,11 @@ def get_lottery_stats(
 ):
     total_spins = db.query(LotteryRecord).count()
     total_users = db.query(User).filter(User.is_active == True).count()
-    total_points_spent = db.query(
-        func.sum(LotteryRecord.points_spent)
+    total_diamonds_spent = db.query(
+        func.sum(LotteryRecord.diamonds_spent)
     ).scalar() or 0
-    total_points_earned = db.query(
-        func.sum(LotteryRecord.points_earned)
+    total_diamonds_earned = db.query(
+        func.sum(LotteryRecord.diamonds_earned)
     ).scalar() or 0
     
     prize_stats = db.query(
@@ -160,8 +189,8 @@ def get_lottery_stats(
     return {
         "total_spins": total_spins,
         "total_users": total_users,
-        "total_points_spent": total_points_spent,
-        "total_points_earned": total_points_earned,
+        "total_diamonds_spent": total_diamonds_spent,
+        "total_diamonds_earned": total_diamonds_earned,
         "prize_distribution": [
             {"prize_name": stat[0], "count": stat[1]}
             for stat in prize_stats

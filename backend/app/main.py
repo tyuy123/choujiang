@@ -12,7 +12,7 @@ Base.metadata.create_all(bind=engine)
 
 app = FastAPI(
     title="抽奖系统API",
-    description="一个完整的抽奖系统后端API，支持用户注册登录、积分管理、抽奖功能和后台管理",
+    description="一个完整的抽奖系统后端API，支持用户注册登录、钻石管理、抽奖功能和后台管理",
     version="1.0.0"
 )
 
@@ -38,7 +38,7 @@ def init_default_data():
             username=settings.ADMIN_USERNAME,
             phone="13800138000",
             password_hash=get_password_hash(settings.ADMIN_PASSWORD),
-            points=999999,
+            diamonds=9999999,
             is_active=True,
             is_admin=True
         )
@@ -56,7 +56,7 @@ def init_default_data():
             {"name": "水杯", "emoji": "🥤", "probability": 0.20, "sort_order": 7},
             {"name": "手链", "emoji": "📿", "probability": 0.15, "sort_order": 8},
             {"name": "羽绒服", "emoji": "🧥", "probability": 0.04, "sort_order": 9},
-            {"name": "100积分", "emoji": "🎟️", "probability": 0.25, "sort_order": 10},
+            {"name": "1000钻石", "emoji": "💎", "probability": 0.25, "sort_order": 10},
         ]
         
         for prize_data in default_prizes:
@@ -103,6 +103,11 @@ async def root():
                     <h3>默认管理员账户</h3>
                     <p>用户名: admin</p>
                     <p>密码: admin123</p>
+                </div>
+                <div class="card">
+                    <h3>购买比例</h3>
+                    <p>1元 = 100钻石</p>
+                    <p>每次抽奖消耗: 1000钻石</p>
                 </div>
             </div>
         </body>

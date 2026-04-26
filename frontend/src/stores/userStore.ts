@@ -1,6 +1,6 @@
 import { defineStore } from 'pinia'
 import { ref, computed } from 'vue'
-import { User, TokenResponse, LoginRequest, RegisterRequest } from '../types'
+import { User, TokenResponse, LoginRequest, RegisterRequest, PurchaseDiamondsRequest, PurchaseDiamondsResponse } from '../types'
 import api from '../api'
 
 export const useUserStore = defineStore('user', () => {
@@ -11,7 +11,7 @@ export const useUserStore = defineStore('user', () => {
 
   const isLoggedIn = computed(() => !!token.value && !!user.value)
   const isAdmin = computed(() => user.value?.is_admin ?? false)
-  const points = computed(() => user.value?.points ?? 0)
+  const diamonds = computed(() => user.value?.diamonds ?? 0)
 
   const loadStoredUser = () => {
     const storedUser = localStorage.getItem('user')
@@ -56,6 +56,29 @@ export const useUserStore = defineStore('user', () => {
     }
   }
 
+  const purchaseDiamonds = async (amountYuan: number): Promise<boolean> => {
+    isLoading.value = true
+    error.value = null
+    
+    try {
+      const response = await api.post<PurchaseDiamondsResponse>('/lottery/purchase-diamonds', {
+        amount_yuan: amountYuan
+      })
+      
+      if (response.data.success && user.value) {
+        user.value.diamonds = response.data.total_diamonds
+        localStorage.setItem('user', JSON.stringify(user.value))
+      }
+      
+      return response.data.success
+    } catch (err: any) {
+      error.value = err.response?.data?.detail || '购买失败'
+      return false
+    } finally {
+      isLoading.value = false
+    }
+  }
+
   const logout = () => {
     token.value = null
     user.value = null
@@ -75,9 +98,9 @@ export const useUserStore = defineStore('user', () => {
     }
   }
 
-  const updatePoints = (newPoints: number) => {
+  const updateDiamonds = (newDiamonds: number) => {
     if (user.value) {
-      user.value.points = newPoints
+      user.value.diamonds = newDiamonds
       localStorage.setItem('user', JSON.stringify(user.value))
     }
   }
@@ -89,12 +112,13 @@ export const useUserStore = defineStore('user', () => {
     error,
     isLoggedIn,
     isAdmin,
-    points,
+    diamonds,
     loadStoredUser,
     login,
     register,
+    purchaseDiamonds,
     logout,
     refreshUserInfo,
-    updatePoints
+    updateDiamonds
   }
 })
