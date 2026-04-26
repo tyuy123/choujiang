@@ -31,7 +31,7 @@ def register(user_data: UserCreate, db: Session = Depends(get_db)):
         username=user_data.username,
         phone=user_data.phone,
         password_hash=get_password_hash(user_data.password),
-        points=100,
+        diamonds=10000,
         is_active=True,
         is_admin=False
     )
