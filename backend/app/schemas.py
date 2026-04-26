@@ -1,7 +1,34 @@
 from pydantic import BaseModel, Field, validator
-from typing import Optional
-from datetime import datetime
-from typing import List
+from typing import Optional, List, Dict, Any
+from datetime import datetime, date
+from enum import Enum as PyEnum
+
+class TransactionType(str, PyEnum):
+    REGISTER_BONUS = "register_bonus"
+    LOTTERY_SPEND = "lottery_spend"
+    LOTTERY_WIN = "lottery_win"
+    PURCHASE = "purchase"
+    ADMIN_GRANT = "admin_grant"
+    ADMIN_DEDUCT = "admin_deduct"
+    REFUND = "refund"
+
+class OrderStatus(str, PyEnum):
+    PENDING = "pending"
+    PAID = "paid"
+    CANCELLED = "cancelled"
+    REFUNDED = "refunded"
+
+class OperationType(str, PyEnum):
+    CREATE = "create"
+    UPDATE = "update"
+    DELETE = "delete"
+    ENABLE = "enable"
+    DISABLE = "disable"
+    GRANT_ADMIN = "grant_admin"
+    REVOKE_ADMIN = "revoke_admin"
+    GRANT_DIAMONDS = "grant_diamonds"
+    DEDUCT_DIAMONDS = "deduct_diamonds"
+    OTHER = "other"
 
 class UserBase(BaseModel):
     username: str = Field(..., min_length=2, max_length=50)
@@ -28,16 +55,34 @@ class UserResponse(UserBase):
     diamonds: int
     is_active: bool
     is_admin: bool
+    avatar: Optional[str] = None
+    nickname: Optional[str] = None
     created_at: datetime
     updated_at: datetime
     
     class Config:
         from_attributes = True
 
+class UserDetailResponse(UserResponse):
+    total_spins: int = 0
+    total_diamonds_spent: int = 0
+    total_diamonds_earned: int = 0
+    last_spin_at: Optional[datetime] = None
+
 class UserUpdate(BaseModel):
     username: Optional[str] = Field(None, min_length=2, max_length=50)
     phone: Optional[str] = Field(None, min_length=11, max_length=11)
     diamonds: Optional[int] = None
+    is_active: Optional[bool] = None
+    is_admin: Optional[bool] = None
+    nickname: Optional[str] = None
+
+class AdminDiamondsUpdate(BaseModel):
+    amount: int = Field(..., description="变更数量，正数为增加，负数为减少")
+    reason: str = Field(..., min_length=1, max_length=200, description="变更原因")
+
+class BatchUserUpdate(BaseModel):
+    user_ids: List[int] = Field(..., min_length=1)
     is_active: Optional[bool] = None
     is_admin: Optional[bool] = None
 
@@ -49,6 +94,8 @@ class PrizeBase(BaseModel):
     quantity: int = -1
     is_active: bool = True
     sort_order: int = 0
+    prize_type: str = "normal"
+    value: int = 0
 
 class PrizeCreate(PrizeBase):
     pass
@@ -61,14 +108,25 @@ class PrizeUpdate(BaseModel):
     quantity: Optional[int] = None
     is_active: Optional[bool] = None
     sort_order: Optional[int] = None
+    prize_type: Optional[str] = None
+    value: Optional[int] = None
 
 class PrizeResponse(PrizeBase):
     id: int
+    original_quantity: int = -1
     created_at: datetime
     updated_at: datetime
     
     class Config:
         from_attributes = True
+
+class PrizeStats(BaseModel):
+    id: int
+    name: str
+    emoji: str
+    total_won: int
+    probability: float
+    actual_probability: float
 
 class LotteryRecordBase(BaseModel):
     pass
@@ -78,6 +136,7 @@ class LotteryRecordResponse(BaseModel):
     user_id: int
     prize_id: Optional[int]
     prize_name: str
+    prize_emoji: Optional[str] = None
     diamonds_spent: int
     diamonds_earned: int
     created_at: datetime
@@ -113,6 +172,79 @@ class PurchaseDiamondsResponse(BaseModel):
     diamonds_earned: int
     total_diamonds: int
 
+class DiamondTransactionResponse(BaseModel):
+    id: int
+    user_id: int
+    transaction_type: TransactionType
+    amount: int
+    balance_before: int
+    balance_after: int
+    description: Optional[str]
+    related_id: Optional[int]
+    related_type: Optional[str]
+    created_at: datetime
+    
+    class Config:
+        from_attributes = True
+
+class OrderResponse(BaseModel):
+    id: int
+    order_no: str
+    user_id: int
+    amount_yuan: int
+    diamonds: int
+    status: OrderStatus
+    payment_method: Optional[str]
+    transaction_id: Optional[str]
+    paid_at: Optional[datetime]
+    cancelled_at: Optional[datetime]
+    created_at: datetime
+    updated_at: datetime
+    
+    class Config:
+        from_attributes = True
+
+class OrderStats(BaseModel):
+    total_orders: int
+    total_amount: int
+    total_diamonds: int
+    pending_orders: int
+    paid_orders: int
+    cancelled_orders: int
+
+class OperationLogResponse(BaseModel):
+    id: int
+    admin_id: int
+    admin_username: str
+    operation_type: OperationType
+    target_type: str
+    target_id: int
+    target_name: Optional[str]
+    old_value: Optional[str]
+    new_value: Optional[str]
+    description: Optional[str]
+    ip_address: Optional[str]
+    created_at: datetime
+    
+    class Config:
+        from_attributes = True
+
+class SystemConfigResponse(BaseModel):
+    id: int
+    config_key: str
+    config_value: str
+    config_type: str
+    description: Optional[str]
+    is_editable: bool
+    created_at: datetime
+    updated_at: datetime
+    
+    class Config:
+        from_attributes = True
+
+class SystemConfigUpdate(BaseModel):
+    config_value: str = Field(..., min_length=1)
+
 class Token(BaseModel):
     access_token: str
     token_type: str = "bearer"
@@ -128,3 +260,41 @@ class PaginatedResponse(BaseModel):
     page: int
     page_size: int
     data: List
+
+class DailyStats(BaseModel):
+    date: date
+    new_users: int = 0
+    total_spins: int = 0
+    total_diamonds_spent: int = 0
+    total_diamonds_earned: int = 0
+    total_orders: int = 0
+    total_amount: int = 0
+
+class TrendStats(BaseModel):
+    daily: List[DailyStats]
+
+class LotteryStats(BaseModel):
+    total_spins: int
+    total_users: int
+    total_diamonds_spent: int
+    total_diamonds_earned: int
+    prize_distribution: List[Dict[str, Any]]
+
+class UserStats(BaseModel):
+    total_users: int
+    active_users: int
+    disabled_users: int
+    admin_users: int
+    total_diamonds: int
+
+class BatchOperationResult(BaseModel):
+    success: bool
+    total: int
+    updated: int
+    failed: int
+    errors: List[str] = []
+
+class ApiResponse(BaseModel):
+    success: bool
+    message: str
+    data: Optional[Any] = None
