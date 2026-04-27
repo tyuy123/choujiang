@@ -578,7 +578,7 @@ const recordPageSize = 10
 const configs = ref<SystemConfig[]>([])
 const editingConfigId = ref<number | null>(null)
 const editingConfigKey = ref<string>('')
-const editingConfigValue = ref<string>('')
+const editingConfigValue = ref<any>('')
 const configPage = ref(1)
 const configPageSize = 20
 
@@ -820,13 +820,29 @@ const startEditConfig = (config: SystemConfig) => {
   }
   editingConfigId.value = config.id
   editingConfigKey.value = config.config_key
-  editingConfigValue.value = config.config_value
+  
+  if (config.config_type === 'boolean') {
+    editingConfigValue.value = config.config_value === 'true'
+  } else if (config.config_type === 'integer') {
+    editingConfigValue.value = parseInt(config.config_value) || 0
+  } else if (config.config_type === 'float') {
+    editingConfigValue.value = parseFloat(config.config_value) || 0.0
+  } else {
+    editingConfigValue.value = config.config_value
+  }
 }
 
 const saveConfig = async (config: SystemConfig) => {
   try {
+    let valueToSave: string
+    if (config.config_type === 'boolean') {
+      valueToSave = editingConfigValue.value ? 'true' : 'false'
+    } else {
+      valueToSave = String(editingConfigValue.value)
+    }
+    
     await api.put(`/system/configs/${config.config_key}`, {
-      config_value: editingConfigValue.value
+      config_value: valueToSave
     })
     editingConfigId.value = null
     fetchConfigs()
