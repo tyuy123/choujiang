@@ -87,6 +87,17 @@ export interface PaginatedResponse<T> {
   data: T[]
 }
 
+export interface SystemConfig {
+  id: number
+  config_key: string
+  config_value: string
+  config_type: string
+  description: string | null
+  is_editable: boolean
+  created_at: string
+  updated_at: string
+}
+
 export interface LoginRequest {
   username?: string
   phone?: string

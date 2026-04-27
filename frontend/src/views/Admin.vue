@@ -32,6 +32,10 @@
         <span class="menu-icon">📋</span>
         <span>抽奖记录</span>
       </div>
+      <div class="menu-item" :class="{ active: activeTab === 'configs' }" @click="activeTab = 'configs'">
+        <span class="menu-icon">⚙️</span>
+        <span>系统配置</span>
+      </div>
     </div>
     
     <div class="main-content">
@@ -337,6 +341,104 @@
           </button>
         </div>
       </div>
+      
+      <div v-if="activeTab === 'configs'" class="tab-content">
+        <h2 class="tab-title">⚙️ 系统配置</h2>
+        
+        <div class="table-container">
+          <table class="data-table configs-table">
+            <thead>
+              <tr>
+                <th>配置Key</th>
+                <th>配置值</th>
+                <th>类型</th>
+                <th>说明</th>
+                <th>操作</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr v-for="config in configs" :key="config.id">
+                <td class="config-key">
+                  {{ config.config_key }}
+                </td>
+                <td>
+                  <template v-if="editingConfigId === config.id">
+                    <input 
+                      v-if="config.config_type === 'boolean'"
+                      type="checkbox" 
+                      v-model="editingConfigValue"
+                      true-value="true"
+                      false-value="false"
+                      class="config-checkbox"
+                    />
+                    <input 
+                      v-else
+                      :type="config.config_type === 'integer' || config.config_type === 'float' ? 'number' : 'text'"
+                      v-model="editingConfigValue"
+                      class="config-input"
+                      :placeholder="config.description || ''"
+                    />
+                  </template>
+                  <template v-else>
+                    <span 
+                      :class="{ 
+                        'config-value-highlight': config.config_key === 'lottery.jackpot_threshold' 
+                      }"
+                    >
+                      {{ getConfigDisplay(config) }}
+                    </span>
+                    <template v-if="config.config_key === 'lottery.jackpot_threshold'">
+                      <span class="config-unit"> 💎</span>
+                    </template>
+                  </template>
+                </td>
+                <td>
+                  <span class="config-type-badge" :class="config.config_type">
+                    {{ config.config_type }}
+                  </span>
+                </td>
+                <td>
+                  <span class="config-description">
+                    {{ config.description || '-' }}
+                  </span>
+                </td>
+                <td>
+                  <div class="action-buttons">
+                    <template v-if="editingConfigId === config.id">
+                      <button 
+                        class="action-btn save" 
+                        @click="saveConfig(config)"
+                      >
+                        保存
+                      </button>
+                      <button 
+                        class="action-btn cancel" 
+                        @click="cancelEditConfig"
+                      >
+                        取消
+                      </button>
+                    </template>
+                    <template v-else>
+                      <button 
+                        class="action-btn edit" 
+                        :disabled="!config.is_editable"
+                        :class="{ disabled: !config.is_editable }"
+                        @click="startEditConfig(config)"
+                      >
+                        {{ config.is_editable ? '编辑' : '只读' }}
+                      </button>
+                    </template>
+                  </div>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        
+        <div v-if="configs.length === 0" class="empty-state">
+          暂无配置数据
+        </div>
+      </div>
     </div>
     
     <div v-if="showAddPrizeModal || showEditPrizeModal" class="modal-overlay">
@@ -431,13 +533,13 @@
 import { ref, computed, onMounted, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { useUserStore } from '../stores/userStore'
-import { User, Prize, LotteryRecord, LotteryStats } from '../types'
+import { User, Prize, LotteryRecord, LotteryStats, SystemConfig } from '../types'
 import api from '../api'
 
 const router = useRouter()
 const userStore = useUserStore()
 
-const activeTab = ref<'stats' | 'users' | 'prizes' | 'records'>('stats')
+const activeTab = ref<'stats' | 'users' | 'prizes' | 'records' | 'configs'>('stats')
 
 const stats = ref<LotteryStats>({
   total_spins: 0,
@@ -472,6 +574,13 @@ const records = ref<LotteryRecord[]>([])
 const recordUserSearch = ref('')
 const recordPage = ref(1)
 const recordPageSize = 10
+
+const configs = ref<SystemConfig[]>([])
+const editingConfigId = ref<number | null>(null)
+const editingConfigKey = ref<string>('')
+const editingConfigValue = ref<string>('')
+const configPage = ref(1)
+const configPageSize = 20
 
 const getStarStyle = (i: number) => {
   const left = Math.random() * 100
@@ -690,6 +799,55 @@ const nextRecordPage = () => {
   fetchRecords()
 }
 
+const fetchConfigs = async () => {
+  try {
+    const response = await api.get('/system/configs', {
+      params: {
+        page: configPage.value,
+        page_size: configPageSize.value
+      }
+    })
+    configs.value = response.data.data
+  } catch (err) {
+    console.error('Failed to fetch configs:', err)
+  }
+}
+
+const startEditConfig = (config: SystemConfig) => {
+  if (!config.is_editable) {
+    alert('该配置不允许修改')
+    return
+  }
+  editingConfigId.value = config.id
+  editingConfigKey.value = config.config_key
+  editingConfigValue.value = config.config_value
+}
+
+const saveConfig = async (config: SystemConfig) => {
+  try {
+    await api.put(`/system/configs/${config.config_key}`, {
+      config_value: editingConfigValue.value
+    })
+    editingConfigId.value = null
+    fetchConfigs()
+  } catch (err: any) {
+    alert(err.response?.data?.detail || '保存失败')
+  }
+}
+
+const cancelEditConfig = () => {
+  editingConfigId.value = null
+  editingConfigKey.value = ''
+  editingConfigValue.value = ''
+}
+
+const getConfigDisplay = (config: SystemConfig) => {
+  if (config.config_type === 'boolean') {
+    return config.config_value === 'true' ? '是' : '否'
+  }
+  return config.config_value
+}
+
 const handleLogout = () => {
   userStore.logout()
   router.push('/login')
@@ -700,6 +858,7 @@ watch(activeTab, (newTab) => {
   if (newTab === 'users') fetchUsers()
   if (newTab === 'prizes') fetchPrizes()
   if (newTab === 'records') fetchRecords()
+  if (newTab === 'configs') fetchConfigs()
 })
 
 onMounted(() => {
@@ -1359,6 +1518,105 @@ onMounted(() => {
 
 .submit-btn:hover {
   transform: scale(1.02);
+}
+
+.configs-table {
+  min-width: 800px;
+}
+
+.config-key {
+  font-family: 'Consolas', 'Monaco', monospace;
+  color: #a855f7;
+  font-weight: 600;
+  font-size: 0.9rem;
+}
+
+.config-value-highlight {
+  color: #ffd700;
+  font-weight: bold;
+  font-size: 1.1rem;
+}
+
+.config-unit {
+  color: #a0a0a0;
+  font-size: 0.9rem;
+}
+
+.config-type-badge {
+  display: inline-block;
+  padding: 4px 10px;
+  border-radius: 12px;
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+.config-type-badge.string {
+  background: rgba(59, 130, 246, 0.2);
+  color: #3b82f6;
+}
+
+.config-type-badge.integer {
+  background: rgba(34, 197, 94, 0.2);
+  color: #22c55e;
+}
+
+.config-type-badge.float {
+  background: rgba(16, 185, 129, 0.2);
+  color: #10b981;
+}
+
+.config-type-badge.boolean {
+  background: rgba(236, 72, 153, 0.2);
+  color: #ec4899;
+}
+
+.config-description {
+  color: #a0a0a0;
+  font-size: 0.85rem;
+  max-width: 300px;
+  display: inline-block;
+}
+
+.config-input {
+  padding: 8px 12px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 215, 0, 0.5);
+  border-radius: 6px;
+  color: #fff;
+  font-size: 0.9rem;
+  width: 120px;
+  transition: all 0.3s ease;
+}
+
+.config-input:focus {
+  outline: none;
+  border-color: #ffd700;
+  background: rgba(255, 215, 0, 0.1);
+}
+
+.config-checkbox {
+  width: 20px;
+  height: 20px;
+  accent-color: #ffd700;
+  cursor: pointer;
+}
+
+.action-btn.cancel {
+  background: rgba(255, 255, 255, 0.1);
+  color: #a0a0a0;
+}
+
+.action-btn.cancel:hover {
+  background: rgba(255, 255, 255, 0.2);
+}
+
+.action-btn.disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.action-btn.disabled:hover {
+  background: rgba(59, 130, 246, 0.2);
 }
 
 @media (max-width: 1024px) {
