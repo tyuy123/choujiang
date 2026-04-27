@@ -90,6 +90,7 @@ const props = defineProps<{
 
 const emit = defineEmits<{
   (e: 'close'): void
+  (e: 'update:visible', value: boolean): void
 }>()
 
 const jackpotPrizes = computed(() => {
@@ -97,6 +98,7 @@ const jackpotPrizes = computed(() => {
 })
 
 const handleClose = () => {
+  emit('update:visible', false)
   emit('close')
 }
 </script>
