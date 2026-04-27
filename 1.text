@@ -1,0 +1,8 @@
+# 进入后端目录
+cd D:\qianshi\choujiang\backend
+
+# 激活虚拟环境
+.\venv\Scripts\Activate
+
+# 启动后端（这次用 127.0.0.1 而不是 0.0.0.0，更安全）
+uvicorn app.main:app --reload --host 127.0.0.1 --port 8081
