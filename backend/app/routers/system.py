@@ -509,6 +509,13 @@ def init_default_configs():
             "config_type": "boolean",
             "description": "是否允许新用户注册",
             "is_editable": True
+        },
+        {
+            "config_key": "lottery.jackpot_threshold",
+            "config_value": "10000",
+            "config_type": "integer",
+            "description": "大奖阈值（钻石价值大于等于此值的奖品视为大奖），设为0表示使用固定大奖列表",
+            "is_editable": True
         }
     ]
     

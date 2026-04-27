@@ -49,16 +49,16 @@ def init_default_data():
     existing_prizes = db.query(Prize).count()
     if existing_prizes == 0:
         default_prizes = [
-            {"name": "苹果手机", "emoji": "📱", "probability": 0.01, "sort_order": 1, "quantity": 100},
-            {"name": "华为手机", "emoji": "📲", "probability": 0.02, "sort_order": 2, "quantity": 100},
-            {"name": "苹果笔记本电脑", "emoji": "💻", "probability": 0.01, "sort_order": 3, "quantity": 50},
-            {"name": "1000元现金", "emoji": "💰", "probability": 0.02, "sort_order": 4, "quantity": -1},
-            {"name": "布娃娃", "emoji": "🧸", "probability": 0.15, "sort_order": 5, "quantity": -1},
-            {"name": "赛车玩具", "emoji": "🏎️", "probability": 0.15, "sort_order": 6, "quantity": -1},
-            {"name": "水杯", "emoji": "🥤", "probability": 0.20, "sort_order": 7, "quantity": -1},
-            {"name": "手链", "emoji": "📿", "probability": 0.15, "sort_order": 8, "quantity": -1},
-            {"name": "羽绒服", "emoji": "🧥", "probability": 0.04, "sort_order": 9, "quantity": 100},
-            {"name": "1000钻石", "emoji": "💎", "probability": 0.25, "sort_order": 10, "quantity": -1},
+            {"name": "苹果手机", "emoji": "📱", "probability": 0.01, "sort_order": 1, "quantity": 100, "value": 50000},
+            {"name": "华为手机", "emoji": "📲", "probability": 0.02, "sort_order": 2, "quantity": 100, "value": 30000},
+            {"name": "苹果笔记本电脑", "emoji": "💻", "probability": 0.01, "sort_order": 3, "quantity": 50, "value": 100000},
+            {"name": "1000元现金", "emoji": "💰", "probability": 0.02, "sort_order": 4, "quantity": -1, "value": 100000},
+            {"name": "布娃娃", "emoji": "🧸", "probability": 0.15, "sort_order": 5, "quantity": -1, "value": 2000},
+            {"name": "赛车玩具", "emoji": "🏎️", "probability": 0.15, "sort_order": 6, "quantity": -1, "value": 3000},
+            {"name": "水杯", "emoji": "🥤", "probability": 0.20, "sort_order": 7, "quantity": -1, "value": 1000},
+            {"name": "手链", "emoji": "📿", "probability": 0.15, "sort_order": 8, "quantity": -1, "value": 5000},
+            {"name": "羽绒服", "emoji": "🧥", "probability": 0.04, "sort_order": 9, "quantity": 100, "value": 10000},
+            {"name": "1000钻石", "emoji": "💎", "probability": 0.25, "sort_order": 10, "quantity": -1, "value": 1000},
         ]
         
         for prize_data in default_prizes:
@@ -69,7 +69,8 @@ def init_default_data():
                 sort_order=prize_data["sort_order"],
                 is_active=True,
                 quantity=prize_data["quantity"],
-                original_quantity=prize_data["quantity"]
+                original_quantity=prize_data["quantity"],
+                value=prize_data["value"]
             )
             db.add(prize)
     

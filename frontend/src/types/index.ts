@@ -18,6 +18,9 @@ export interface Prize {
   quantity: number
   is_active: boolean
   sort_order: number
+  value: number
+  prize_type: string
+  original_quantity: number
   created_at: string
   updated_at: string
 }

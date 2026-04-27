@@ -221,6 +221,7 @@
                 <th>ID</th>
                 <th>图标</th>
                 <th>名称</th>
+                <th>钻石价值</th>
                 <th>概率</th>
                 <th>排序</th>
                 <th>状态</th>
@@ -232,6 +233,11 @@
                 <td>{{ prize.id }}</td>
                 <td><span class="prize-emoji">{{ prize.emoji }}</span></td>
                 <td>{{ prize.name }}</td>
+                <td>
+                  <span class="diamond-value" :class="{ 'jackpot': prize.value >= 10000 }">
+                    💎 {{ prize.value.toLocaleString() }}
+                  </span>
+                </td>
                 <td>{{ (prize.probability * 100).toFixed(1) }}%</td>
                 <td>{{ prize.sort_order }}</td>
                 <td>
@@ -387,6 +393,17 @@
           </div>
           
           <div class="form-group">
+            <label class="form-label">钻石价值 (达到阈值视为大奖)</label>
+            <input 
+              v-model.number="prizeForm.value"
+              type="number" 
+              class="form-input" 
+              placeholder="例如: 10000"
+            />
+            <p class="form-hint">钻石价值大于等于大奖阈值的奖品会被视为大奖，触发飘屏提示</p>
+          </div>
+          
+          <div class="form-group">
             <label class="checkbox-label">
               <input 
                 v-model="prizeForm.is_active"
@@ -447,7 +464,8 @@ const prizeForm = ref({
   emoji: '🎁',
   probability: 0.1,
   sort_order: 0,
-  is_active: true
+  is_active: true,
+  value: 0
 })
 
 const records = ref<LotteryRecord[]>([])
@@ -582,7 +600,8 @@ const startEditPrize = (prize: Prize) => {
     emoji: prize.emoji,
     probability: prize.probability,
     sort_order: prize.sort_order,
-    is_active: prize.is_active
+    is_active: prize.is_active,
+    value: prize.value || 0
   }
   showEditPrizeModal.value = true
 }
@@ -596,7 +615,8 @@ const closePrizeModal = () => {
     emoji: '🎁',
     probability: 0.1,
     sort_order: 0,
-    is_active: true
+    is_active: true,
+    value: 0
   }
 }
 
@@ -1283,6 +1303,22 @@ onMounted(() => {
   width: 18px;
   height: 18px;
   accent-color: #ffd700;
+}
+
+.form-hint {
+  color: #a0a0a0;
+  font-size: 0.85rem;
+  margin-top: 5px;
+}
+
+.diamond-value {
+  color: #e0e0e0;
+  font-weight: 500;
+}
+
+.diamond-value.jackpot {
+  color: #ff6b6b;
+  font-weight: bold;
 }
 
 .modal-actions {

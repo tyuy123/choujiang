@@ -33,8 +33,23 @@ def generate_order_no() -> str:
     random_suffix = ''.join([str(random.randint(0, 9)) for _ in range(6)])
     return f"ORD{timestamp}{random_suffix}"
 
-def is_jackpot_prize(prize_name: str) -> bool:
+def is_jackpot_prize_by_name(prize_name: str) -> bool:
     return prize_name in JACKPOT_PRIZES
+
+def is_jackpot_prize_by_value(prize_value: int, threshold: int) -> bool:
+    if threshold <= 0:
+        return False
+    return prize_value >= threshold
+
+def get_jackpot_threshold(db: Session) -> int:
+    return int(get_config_value(db, "lottery.jackpot_threshold", "10000"))
+
+def check_is_jackpot(db: Session, prize: Prize) -> bool:
+    threshold = get_jackpot_threshold(db)
+    if threshold > 0:
+        return is_jackpot_prize_by_value(prize.value, threshold)
+    else:
+        return is_jackpot_prize_by_name(prize.name)
 
 def get_available_prizes(db: Session) -> List[Prize]:
     active_prizes = db.query(Prize).filter(
@@ -143,7 +158,7 @@ def spin_lottery(
     db.commit()
     db.refresh(current_user)
     
-    is_jackpot = is_jackpot_prize(selected_prize.name)
+    is_jackpot = check_is_jackpot(db, selected_prize)
     
     return LotteryResult(
         success=True,
@@ -200,7 +215,7 @@ def batch_spin_lottery(
         if selected_prize.quantity > 0:
             selected_prize.quantity -= 1
         
-        is_jackpot = is_jackpot_prize(selected_prize.name)
+        is_jackpot = check_is_jackpot(db, selected_prize)
         
         prize_result = BatchLotteryPrize(
             index=i + 1,
