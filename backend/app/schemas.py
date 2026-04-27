@@ -154,6 +154,28 @@ class LotteryResult(BaseModel):
     diamonds_spent: int = 0
     diamonds_earned: int = 0
     remaining_diamonds: int = 0
+    is_jackpot: bool = False
+
+class BatchLotteryRequest(BaseModel):
+    count: int = Field(1, ge=1, le=100, description="抽奖次数（1-100）")
+
+class BatchLotteryPrize(BaseModel):
+    index: int
+    prize_name: str
+    prize_emoji: str
+    prize_id: int
+    diamonds_earned: int
+    is_jackpot: bool
+
+class BatchLotteryResult(BaseModel):
+    success: bool
+    message: str
+    count: int
+    total_diamonds_spent: int
+    total_diamonds_earned: int
+    remaining_diamonds: int
+    prizes: List[BatchLotteryPrize]
+    jackpot_prizes: List[BatchLotteryPrize]
 
 class PurchaseDiamondsRequest(BaseModel):
     amount_yuan: int = Field(..., gt=0, description="购买金额（元）")

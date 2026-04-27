@@ -1,5 +1,11 @@
 <template>
   <div class="lottery-container">
+    <JackpotNotice
+      :visible="showJackpotNotice"
+      :username="jackpotUsername"
+      :prize-name="jackpotPrizeName"
+    />
+    
     <div class="stars-bg">
       <div v-for="i in 50" :key="i" class="star" :style="getStarStyle(i)"></div>
     </div>
@@ -45,14 +51,41 @@
       </div>
       
       <div class="control-panel">
-        <button 
-          class="spin-button glow-button"
-          :disabled="isSpinning || userStore.diamonds < spinCost"
-          @click="startSpin"
-        >
-          <span v-if="!isSpinning">立即抽奖</span>
-          <span v-else>抽奖中...</span>
-        </button>
+        <div class="spin-buttons">
+          <button 
+            class="spin-button glow-button"
+            :class="{ 'active': currentSpinCount === 1 }"
+            :disabled="isSpinning || userStore.diamonds < spinCost"
+            @click="startSpin(1)"
+          >
+            <span v-if="!isSpinning">一连抽</span>
+            <span v-else>抽奖中...</span>
+            <span class="spin-cost">{{ spinCost.toLocaleString() }}💎</span>
+          </button>
+          
+          <button 
+            class="spin-button glow-button"
+            :class="{ 'active': currentSpinCount === 3 }"
+            :disabled="isSpinning || userStore.diamonds < spinCost * 3"
+            @click="startSpin(3)"
+          >
+            <span v-if="!isSpinning">三连抽</span>
+            <span v-else>抽奖中...</span>
+            <span class="spin-cost">{{ (spinCost * 3).toLocaleString() }}💎</span>
+          </button>
+          
+          <button 
+            class="spin-button glow-button"
+            :class="{ 'active': currentSpinCount === 10, 'popular': true }"
+            :disabled="isSpinning || userStore.diamonds < spinCost * 10"
+            @click="startSpin(10)"
+          >
+            <span class="popular-tag">推荐</span>
+            <span v-if="!isSpinning">十连抽</span>
+            <span v-else>抽奖中...</span>
+            <span class="spin-cost">{{ (spinCost * 10).toLocaleString() }}💎</span>
+          </button>
+        </div>
         
         <button 
           v-if="userStore.diamonds < spinCost && !isSpinning"
@@ -70,16 +103,17 @@
             v-for="(prize, index) in prizes" 
             :key="index" 
             class="prize-item"
-            :class="{ 'highlight': lastWonIndex === index }"
+            :class="{ 'highlight': lastWonIndex === index, 'jackpot': isJackpotPrize(prize.name) }"
           >
             <span class="prize-emoji">{{ prize.emoji }}</span>
             <span class="prize-name">{{ prize.name }}</span>
+            <span v-if="isJackpotPrize(prize.name)" class="jackpot-badge">大奖</span>
           </div>
         </div>
       </div>
     </div>
     
-    <div v-if="showResult" class="result-modal">
+    <div v-if="showSingleResult" class="result-modal">
       <div class="result-content">
         <h2 class="result-title">🎉 恭喜获得 🎉</h2>
         <div class="result-prize">
@@ -89,11 +123,16 @@
         <div v-if="diamondsEarned > 0" class="diamonds-bonus">
           额外获得 <span class="bonus-amount">{{ diamondsEarned.toLocaleString() }}</span> 钻石！
         </div>
-        <button class="close-button glow-button" @click="closeResult">
+        <button class="close-button glow-button" @click="closeSingleResult">
           太棒了！
         </button>
       </div>
     </div>
+    
+    <BatchLotteryResult
+      v-model:visible="showBatchResult"
+      :result="batchResult"
+    />
     
     <PurchaseDiamondsModal 
       v-model:visible="showPurchaseModal"
@@ -108,7 +147,13 @@ import { useRouter } from 'vue-router'
 import { useUserStore } from '../stores/userStore'
 import LotteryWheel from '../components/LotteryWheel.vue'
 import PurchaseDiamondsModal from '../components/PurchaseDiamondsModal.vue'
-import { Prize, LotteryResult as LotteryResultType } from '../types'
+import BatchLotteryResult from '../components/BatchLotteryResult.vue'
+import JackpotNotice from '../components/JackpotNotice.vue'
+import { 
+  Prize, 
+  LotteryResult as LotteryResultType,
+  BatchLotteryResult as BatchLotteryResultType
+} from '../types'
 import api from '../api'
 
 const router = useRouter()
@@ -117,11 +162,20 @@ const userStore = useUserStore()
 const spinCost = 1000
 const isSpinning = ref(false)
 const rotation = ref(0)
-const showResult = ref(false)
+const showSingleResult = ref(false)
+const showBatchResult = ref(false)
 const showPurchaseModal = ref(false)
 const resultPrize = ref<Prize | null>(null)
 const lastWonIndex = ref<number>(-1)
 const diamondsEarned = ref(0)
+const currentSpinCount = ref(1)
+const batchResult = ref<BatchLotteryResultType | null>(null)
+
+const showJackpotNotice = ref(false)
+const jackpotUsername = ref('')
+const jackpotPrizeName = ref('')
+
+const JACKPOT_PRIZES = ["苹果手机", "华为手机", "苹果笔记本电脑", "1000元现金"]
 
 const prizes = ref<Prize[]>([])
 
@@ -137,6 +191,20 @@ const getStarStyle = (i: number) => {
     width: `${size}px`,
     height: `${size}px`
   }
+}
+
+const isJackpotPrize = (prizeName: string): boolean => {
+  return JACKPOT_PRIZES.includes(prizeName)
+}
+
+const showJackpot = (username: string, prizeName: string) => {
+  jackpotUsername.value = username
+  jackpotPrizeName.value = prizeName
+  showJackpotNotice.value = false
+  
+  setTimeout(() => {
+    showJackpotNotice.value = true
+  }, 50)
 }
 
 const fetchPrizes = async () => {
@@ -156,48 +224,105 @@ const handlePurchaseSuccess = () => {
   userStore.refreshUserInfo()
 }
 
-const startSpin = () => {
-  if (isSpinning.value || userStore.diamonds < spinCost) return
+const startSpin = (count: number) => {
+  if (isSpinning.value) return
+  
+  const totalCost = spinCost * count
+  if (userStore.diamonds < totalCost) return
+  
+  currentSpinCount.value = count
   handleSpinStart()
 }
 
 const handleSpinStart = async () => {
   if (isSpinning.value || prizes.value.length === 0) return
   
+  const count = currentSpinCount.value
+  const totalCost = spinCost * count
+  
+  if (userStore.diamonds < totalCost) {
+    alert('钻石不足')
+    return
+  }
+  
   isSpinning.value = true
   
   try {
-    const response = await api.post<LotteryResultType>('/lottery/spin')
-    const result = response.data
-    
-    const prizeIndex = prizes.value.findIndex(p => p.id === result.prize_id)
-    const segmentAngle = 360 / prizes.value.length
-    const targetAngle = prizeIndex * segmentAngle + (segmentAngle / 2)
-    
-    const spins = 5 + Math.floor(Math.random() * 3)
-    const currentRotation = rotation.value % 360
-    const rotationNeeded = (360 * spins) + (360 - currentRotation) - targetAngle
-    
-    rotation.value += rotationNeeded
-    lastWonIndex.value = prizeIndex
-    resultPrize.value = prizes.value[prizeIndex] || null
-    diamondsEarned.value = result.diamonds_earned
-    
-    userStore.updateDiamonds(result.remaining_diamonds)
-    
-    setTimeout(() => {
-      isSpinning.value = false
-      showResult.value = true
-    }, 4200)
-    
+    if (count === 1) {
+      await handleSingleSpin()
+    } else {
+      await handleBatchSpin(count)
+    }
   } catch (err: any) {
     isSpinning.value = false
     alert(err.response?.data?.detail || '抽奖失败，请稍后重试')
   }
 }
 
-const closeResult = () => {
-  showResult.value = false
+const handleSingleSpin = async () => {
+  const response = await api.post<LotteryResultType>('/lottery/spin')
+  const result = response.data
+  
+  const prizeIndex = prizes.value.findIndex(p => p.id === result.prize_id)
+  const segmentAngle = 360 / prizes.value.length
+  const targetAngle = prizeIndex * segmentAngle + (segmentAngle / 2)
+  
+  const spins = 5 + Math.floor(Math.random() * 3)
+  const currentRotation = rotation.value % 360
+  const rotationNeeded = (360 * spins) + (360 - currentRotation) - targetAngle
+  
+  rotation.value += rotationNeeded
+  lastWonIndex.value = prizeIndex
+  resultPrize.value = prizes.value[prizeIndex] || null
+  diamondsEarned.value = result.diamonds_earned
+  
+  userStore.updateDiamonds(result.remaining_diamonds)
+  
+  setTimeout(() => {
+    isSpinning.value = false
+    
+    if (result.is_jackpot && resultPrize.value) {
+      showJackpot(userStore.user?.username || '', resultPrize.value.name)
+    }
+    
+    showSingleResult.value = true
+  }, 4200)
+}
+
+const handleBatchSpin = async (count: number) => {
+  const response = await api.post<BatchLotteryResultType>('/lottery/batch-spin', {
+    count: count
+  })
+  const result = response.data
+  
+  const firstPrize = result.prizes[0]
+  const prizeIndex = prizes.value.findIndex(p => p.id === firstPrize.prize_id)
+  const segmentAngle = 360 / prizes.value.length
+  const targetAngle = prizeIndex * segmentAngle + (segmentAngle / 2)
+  
+  const spins = 5 + Math.floor(Math.random() * 3)
+  const currentRotation = rotation.value % 360
+  const rotationNeeded = (360 * spins) + (360 - currentRotation) - targetAngle
+  
+  rotation.value += rotationNeeded
+  batchResult.value = result
+  
+  userStore.updateDiamonds(result.remaining_diamonds)
+  
+  setTimeout(() => {
+    isSpinning.value = false
+    
+    if (result.jackpot_prizes.length > 0) {
+      const firstJackpot = result.jackpot_prizes[0]
+      showJackpot(userStore.user?.username || '', firstJackpot.prize_name)
+    }
+    
+    showBatchResult.value = true
+  }, 4200)
+}
+
+const closeSingleResult = () => {
+  showSingleResult.value = false
   lastWonIndex.value = -1
   diamondsEarned.value = 0
 }
@@ -419,23 +544,86 @@ onMounted(() => {
   z-index: 1;
 }
 
+.spin-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 15px;
+}
+
 .spin-button {
-  padding: 18px 60px;
-  font-size: 1.3rem;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 15px 30px;
+  font-size: 1.1rem;
   font-weight: bold;
   color: #1a1a2e;
   background: linear-gradient(135deg, #ffd700 0%, #ff8c00 100%);
-  border: none;
-  border-radius: 50px;
+  border: 2px solid transparent;
+  border-radius: 15px;
   cursor: pointer;
-  text-transform: uppercase;
-  letter-spacing: 1px;
+  transition: all 0.3s ease;
+  position: relative;
+  min-width: 120px;
+}
+
+.spin-button:hover:not(:disabled) {
+  transform: scale(1.05);
+  box-shadow: 0 0 25px rgba(255, 215, 0, 0.6);
 }
 
 .spin-button:disabled {
   opacity: 0.5;
   cursor: not-allowed;
   transform: none !important;
+}
+
+.spin-button.active {
+  border-color: #fff;
+  box-shadow: 0 0 20px rgba(255, 215, 0, 0.5);
+}
+
+.spin-button.popular {
+  background: linear-gradient(135deg, #ff6b6b 0%, #ff8e53 100%);
+  animation: popularPulse 2s infinite;
+}
+
+@keyframes popularPulse {
+  0%, 100% {
+    box-shadow: 0 0 0 0 rgba(255, 107, 107, 0.4);
+  }
+  50% {
+    box-shadow: 0 0 0 10px rgba(255, 107, 107, 0);
+  }
+}
+
+.popular-tag {
+  position: absolute;
+  top: -10px;
+  right: -5px;
+  background: #ff4757;
+  color: #fff;
+  padding: 2px 8px;
+  border-radius: 10px;
+  font-size: 0.7rem;
+  animation: tagBounce 1s infinite;
+}
+
+@keyframes tagBounce {
+  0%, 100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-3px);
+  }
+}
+
+.spin-cost {
+  font-size: 0.8rem;
+  color: rgba(26, 26, 46, 0.7);
+  margin-top: 3px;
 }
 
 .purchase-shortcut {
@@ -468,7 +656,7 @@ onMounted(() => {
   border-radius: 20px;
   border: 1px solid rgba(255, 255, 255, 0.1);
   width: 100%;
-  max-width: 600px;
+  max-width: 700px;
   z-index: 1;
 }
 
@@ -495,6 +683,7 @@ onMounted(() => {
   background: rgba(255, 255, 255, 0.05);
   border-radius: 10px;
   transition: all 0.3s ease;
+  position: relative;
 }
 
 .prize-item:hover {
@@ -506,6 +695,23 @@ onMounted(() => {
   background: rgba(255, 215, 0, 0.2);
   border: 2px solid rgba(255, 215, 0, 0.6);
   animation: highlightPulse 1s infinite;
+}
+
+.prize-item.jackpot {
+  background: linear-gradient(135deg, rgba(255, 71, 87, 0.2) 0%, rgba(255, 107, 107, 0.1) 100%);
+  border: 1px solid rgba(255, 71, 87, 0.3);
+}
+
+.jackpot-badge {
+  position: absolute;
+  top: -5px;
+  right: -5px;
+  background: #ff4757;
+  color: #fff;
+  padding: 2px 6px;
+  border-radius: 8px;
+  font-size: 0.65rem;
+  font-weight: bold;
 }
 
 @keyframes highlightPulse {
@@ -661,6 +867,16 @@ onMounted(() => {
   
   .result-name {
     font-size: 1.5rem;
+  }
+  
+  .spin-buttons {
+    flex-direction: column;
+    align-items: center;
+  }
+  
+  .spin-button {
+    width: 100%;
+    max-width: 250px;
   }
 }
 </style>

@@ -42,6 +42,27 @@ export interface LotteryResult {
   diamonds_spent: number
   diamonds_earned: number
   remaining_diamonds: number
+  is_jackpot: boolean
+}
+
+export interface BatchLotteryPrize {
+  index: number
+  prize_name: string
+  prize_emoji: string
+  prize_id: number
+  diamonds_earned: number
+  is_jackpot: boolean
+}
+
+export interface BatchLotteryResult {
+  success: boolean
+  message: string
+  count: number
+  total_diamonds_spent: number
+  total_diamonds_earned: number
+  remaining_diamonds: number
+  prizes: BatchLotteryPrize[]
+  jackpot_prizes: BatchLotteryPrize[]
 }
 
 export interface PurchaseDiamondsRequest {

@@ -9,7 +9,8 @@ from app.models import User, Prize, LotteryRecord, DiamondTransaction, SystemCon
 from app.models import TransactionType, OrderStatus
 from app.schemas import (
     LotteryResult, LotteryRecordResponse, PaginatedResponse, 
-    PurchaseDiamondsRequest, PurchaseDiamondsResponse
+    PurchaseDiamondsRequest, PurchaseDiamondsResponse,
+    BatchLotteryRequest, BatchLotteryResult, BatchLotteryPrize
 )
 from app.auth import get_current_user, get_current_admin_user
 
@@ -19,6 +20,8 @@ SPIN_COST = 1000
 DIAMONDS_PRIZE_NAME = "1000钻石"
 DIAMONDS_PRIZE_VALUE = 1000
 DIAMONDS_PER_YUAN = 100
+
+JACKPOT_PRIZES = ["苹果手机", "华为手机", "苹果笔记本电脑", "1000元现金"]
 
 def get_config_value(db: Session, key: str, default: str) -> str:
     config = db.query(SystemConfig).filter(SystemConfig.config_key == key).first()
@@ -30,42 +33,30 @@ def generate_order_no() -> str:
     random_suffix = ''.join([str(random.randint(0, 9)) for _ in range(6)])
     return f"ORD{timestamp}{random_suffix}"
 
-@router.post("/spin", response_model=LotteryResult)
-def spin_lottery(
-    current_user: User = Depends(get_current_user),
-    db: Session = Depends(get_db)
-):
-    spin_cost = int(get_config_value(db, "lottery.cost_per_spin", str(SPIN_COST)))
-    
-    if current_user.diamonds < spin_cost:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="钻石不足，无法抽奖"
-        )
-    
+def is_jackpot_prize(prize_name: str) -> bool:
+    return prize_name in JACKPOT_PRIZES
+
+def get_available_prizes(db: Session) -> List[Prize]:
     active_prizes = db.query(Prize).filter(
         Prize.is_active == True
     ).order_by(Prize.sort_order.asc(), Prize.id.asc()).all()
     
     if not active_prizes:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="暂无可用奖品"
-        )
+        return []
     
     available_prizes = []
     for prize in active_prizes:
         if prize.quantity == -1 or prize.quantity > 0:
             available_prizes.append(prize)
     
+    return available_prizes
+
+def select_prize(available_prizes: List[Prize]) -> Prize:
     if not available_prizes:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="所有奖品已抽完"
         )
-    
-    balance_before = current_user.diamonds
-    current_user.diamonds -= spin_cost
     
     total_probability = sum(p.probability for p in available_prizes)
     random_value = random.random() * total_probability
@@ -80,6 +71,33 @@ def spin_lottery(
     
     if not selected_prize:
         selected_prize = available_prizes[-1]
+    
+    return selected_prize
+
+@router.post("/spin", response_model=LotteryResult)
+def spin_lottery(
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db)
+):
+    spin_cost = int(get_config_value(db, "lottery.cost_per_spin", str(SPIN_COST)))
+    
+    if current_user.diamonds < spin_cost:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="钻石不足，无法抽奖"
+        )
+    
+    available_prizes = get_available_prizes(db)
+    if not available_prizes:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="暂无可用奖品"
+        )
+    
+    selected_prize = select_prize(available_prizes)
+    
+    balance_before = current_user.diamonds
+    current_user.diamonds -= spin_cost
     
     diamonds_earned = 0
     if selected_prize.name == DIAMONDS_PRIZE_NAME:
@@ -125,6 +143,8 @@ def spin_lottery(
     db.commit()
     db.refresh(current_user)
     
+    is_jackpot = is_jackpot_prize(selected_prize.name)
+    
     return LotteryResult(
         success=True,
         message=f"恭喜获得 {selected_prize.name}！",
@@ -133,7 +153,119 @@ def spin_lottery(
         prize_id=selected_prize.id,
         diamonds_spent=spin_cost,
         diamonds_earned=diamonds_earned,
-        remaining_diamonds=current_user.diamonds
+        remaining_diamonds=current_user.diamonds,
+        is_jackpot=is_jackpot
+    )
+
+@router.post("/batch-spin", response_model=BatchLotteryResult)
+def batch_spin_lottery(
+    request: BatchLotteryRequest,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db)
+):
+    spin_cost = int(get_config_value(db, "lottery.cost_per_spin", str(SPIN_COST)))
+    count = request.count
+    
+    total_cost = spin_cost * count
+    
+    if current_user.diamonds < total_cost:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"钻石不足，需要 {total_cost} 钻石，当前仅有 {current_user.diamonds} 钻石"
+        )
+    
+    available_prizes = get_available_prizes(db)
+    if not available_prizes:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="暂无可用奖品"
+        )
+    
+    prizes: List[BatchLotteryPrize] = []
+    jackpot_prizes: List[BatchLotteryPrize] = []
+    total_diamonds_earned = 0
+    balance_before = current_user.diamonds
+    
+    current_user.diamonds -= total_cost
+    
+    for i in range(count):
+        selected_prize = select_prize(available_prizes)
+        
+        diamonds_earned = 0
+        if selected_prize.name == DIAMONDS_PRIZE_NAME:
+            diamonds_earned = DIAMONDS_PRIZE_VALUE
+            current_user.diamonds += diamonds_earned
+            total_diamonds_earned += diamonds_earned
+        
+        if selected_prize.quantity > 0:
+            selected_prize.quantity -= 1
+        
+        is_jackpot = is_jackpot_prize(selected_prize.name)
+        
+        prize_result = BatchLotteryPrize(
+            index=i + 1,
+            prize_name=selected_prize.name,
+            prize_emoji=selected_prize.emoji,
+            prize_id=selected_prize.id,
+            diamonds_earned=diamonds_earned,
+            is_jackpot=is_jackpot
+        )
+        prizes.append(prize_result)
+        
+        if is_jackpot:
+            jackpot_prizes.append(prize_result)
+        
+        lottery_record = LotteryRecord(
+            user_id=current_user.id,
+            prize_id=selected_prize.id,
+            prize_name=selected_prize.name,
+            prize_emoji=selected_prize.emoji,
+            diamonds_spent=spin_cost,
+            diamonds_earned=diamonds_earned
+        )
+        db.add(lottery_record)
+    
+    spend_transaction = DiamondTransaction(
+        user_id=current_user.id,
+        transaction_type=TransactionType.LOTTERY_SPEND,
+        amount=total_cost,
+        balance_before=balance_before,
+        balance_after=current_user.diamonds,
+        description=f"批量抽奖消耗钻石，共 {count} 次",
+        related_type="lottery"
+    )
+    db.add(spend_transaction)
+    
+    if total_diamonds_earned > 0:
+        win_transaction = DiamondTransaction(
+            user_id=current_user.id,
+            transaction_type=TransactionType.LOTTERY_WIN,
+            amount=total_diamonds_earned,
+            balance_before=balance_before - total_cost,
+            balance_after=current_user.diamonds,
+            description=f"批量抽奖获得钻石，共 {count} 次",
+            related_type="lottery"
+        )
+        db.add(win_transaction)
+    
+    db.commit()
+    db.refresh(current_user)
+    
+    if len(jackpot_prizes) > 0:
+        jackpot_names = "、".join([p.prize_name for p in jackpot_prizes])
+        message = f"恭喜！在 {count} 次抽奖中获得大奖：{jackpot_names}！"
+    else:
+        message = f"完成 {count} 次抽奖，获得 {len(prizes)} 份奖品！"
+    
+    return BatchLotteryResult(
+        success=True,
+        message=message,
+        count=count,
+        total_diamonds_spent=total_cost,
+        total_diamonds_earned=total_diamonds_earned,
+        remaining_diamonds=current_user.diamonds,
+        prizes=prizes,
+        jackpot_prizes=jackpot_prizes
     )
 
 @router.post("/purchase-diamonds", response_model=PurchaseDiamondsResponse)
@@ -287,4 +419,10 @@ def get_lottery_stats(
             {"prize_name": stat[0], "prize_emoji": stat[1] or "🎁", "count": stat[2]}
             for stat in prize_stats
         ]
+    }
+
+@router.get("/jackpot-prizes")
+def get_jackpot_prizes():
+    return {
+        "jackpot_prizes": JACKPOT_PRIZES
     }
