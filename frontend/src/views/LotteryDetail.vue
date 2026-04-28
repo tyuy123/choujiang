@@ -354,6 +354,12 @@ const handleLoginSuccess = () => {
 const handleSpinStart = async () => {
   if (isSpinning.value || prizes.value.length === 0) return
   
+  if (!userStore.isLoggedIn) {
+    pendingSpinCount.value = currentSpinCount.value || 1
+    showLoginModal.value = true
+    return
+  }
+  
   const count = currentSpinCount.value
   const totalCost = spinCost.value * count
   
@@ -419,6 +425,16 @@ const handleSingleSpin = async () => {
     diamondsEarned.value = result.diamonds_earned
     
     userStore.updateDiamonds(result.remaining_diamonds)
+    
+    setTimeout(() => {
+      isSpinning.value = false
+      
+      if (result.is_jackpot && resultPrize.value) {
+        showJackpot(userStore.user?.username || '', resultPrize.value.name)
+      }
+      
+      showSingleResult.value = true
+    }, 3500)
   }
 }
 
@@ -464,6 +480,17 @@ const handleBatchSpin = async (count: number) => {
     batchResult.value = result
     
     userStore.updateDiamonds(result.remaining_diamonds)
+    
+    setTimeout(() => {
+      isSpinning.value = false
+      
+      if (result.jackpot_prizes.length > 0) {
+        const firstJackpot = result.jackpot_prizes[0]
+        showJackpot(userStore.user?.username || '', firstJackpot.prize_name)
+      }
+      
+      showBatchResult.value = true
+    }, 3500)
   }
 }
 
