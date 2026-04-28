@@ -20,7 +20,7 @@
                 :style="getReelTransform(reelIndex)"
               >
                 <div 
-                  v-for="(item, itemIndex) in displayItems" 
+                  v-for="(item, itemIndex) in getReelItems(reelIndex)" 
                   :key="itemIndex"
                   class="reel-item"
                   :class="{ 
@@ -77,7 +77,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, watch, onUnmounted } from 'vue'
+import { ref, computed, watch, onUnmounted, onMounted } from 'vue'
 import { Prize, LotteryType } from '../types'
 
 interface Props {
@@ -120,11 +120,23 @@ const baseItems = computed(() => {
   return props.prizes.slice(0, Math.min(8, props.prizes.length))
 })
 
-const displayItems = computed(() => {
+const shuffleArray = <T,>(array: T[]): T[] => {
+  const shuffled = [...array]
+  for (let i = shuffled.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1))
+    ;[shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]]
+  }
+  return shuffled
+}
+
+const createReelItems = (offset: number) => {
   const items: { id: number; name: string; emoji: string }[] = []
+  const base = baseItems.value
+  
+  const rotatedItems = [...base.slice(offset), ...base.slice(0, offset)]
   
   for (let i = 0; i < 5; i++) {
-    baseItems.value.forEach(item => {
+    rotatedItems.forEach(item => {
       items.push({
         id: item.id,
         name: item.name,
@@ -134,9 +146,39 @@ const displayItems = computed(() => {
   }
   
   return items
-})
+}
 
-const totalHeight = computed(() => displayItems.value.length * itemHeight)
+const reel0Items = ref<{ id: number; name: string; emoji: string }[]>([])
+const reel1Items = ref<{ id: number; name: string; emoji: string }[]>([])
+const reel2Items = ref<{ id: number; name: string; emoji: string }[]>([])
+const reel0StopIndex = ref(0)
+const reel1StopIndex = ref(0)
+const reel2StopIndex = ref(0)
+
+const initReelItems = () => {
+  if (baseItems.value.length < 2) return
+  
+  const len = baseItems.value.length
+  
+  const offset0 = Math.floor(Math.random() * len)
+  const offset1 = (offset0 + Math.floor(Math.random() * (len - 1)) + 1) % len
+  const offset2 = (offset1 + Math.floor(Math.random() * (len - 1)) + 1) % len
+  
+  reel0Items.value = createReelItems(offset0)
+  reel1Items.value = createReelItems(offset1)
+  reel2Items.value = createReelItems(offset2)
+}
+
+const getReelItems = (reelIndex: number) => {
+  if (reelIndex === 1) return reel0Items.value
+  if (reelIndex === 2) return reel1Items.value
+  return reel2Items.value
+}
+
+const totalHeight = computed(() => {
+  const items = reel0Items.value.length > 0 ? reel0Items.value : baseItems.value
+  return items.length * itemHeight
+})
 
 const getReelTransform = (reelIndex: number): string => {
   let position = 0
@@ -147,10 +189,18 @@ const getReelTransform = (reelIndex: number): string => {
     else position = reel2Position.value
   } else if (props.winningIndex >= 0 && props.winningIndex < props.prizes.length) {
     const winningPrize = props.prizes[props.winningIndex]
-    const targetItemIndex = displayItems.value.findIndex(item => item.id === winningPrize.id)
     
-    if (targetItemIndex >= 0) {
-      position = targetItemIndex * itemHeight
+    let targetIndex = 0
+    if (reelIndex === 1) {
+      targetIndex = reel0Items.value.findIndex(item => item.id === winningPrize.id)
+    } else if (reelIndex === 2) {
+      targetIndex = reel1Items.value.findIndex(item => item.id === winningPrize.id)
+    } else {
+      targetIndex = reel2Items.value.findIndex(item => item.id === winningPrize.id)
+    }
+    
+    if (targetIndex >= 0) {
+      position = targetIndex * itemHeight
     }
   }
   
@@ -222,6 +272,7 @@ const handleLeverUp = () => {
 
 watch(() => props.isSpinning, (newVal, oldVal) => {
   if (newVal && !oldVal) {
+    initReelItems()
     isWinning.value = false
     winningPrizeName.value = ''
     isSpinningLocal.value = true
@@ -238,6 +289,10 @@ watch(() => props.isSpinning, (newVal, oldVal) => {
       lightActiveStates.value = lightActiveStates.value.map(() => true)
     }
   }
+})
+
+onMounted(() => {
+  initReelItems()
 })
 
 onUnmounted(() => {
