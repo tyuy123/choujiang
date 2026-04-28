@@ -1,5 +1,5 @@
 from fastapi import APIRouter, Depends, HTTPException, status, Query
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, joinedload
 from sqlalchemy import func
 from typing import Optional, List
 import random
@@ -496,11 +496,17 @@ def get_my_lottery_history(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db)
 ):
-    query = db.query(LotteryRecord).filter(
+    count_query = db.query(LotteryRecord).filter(
         LotteryRecord.user_id == current_user.id
     )
+    total = count_query.count()
     
-    total = query.count()
+    query = db.query(LotteryRecord).options(
+        joinedload(LotteryRecord.lottery_type),
+        joinedload(LotteryRecord.user)
+    ).filter(
+        LotteryRecord.user_id == current_user.id
+    )
     
     records = query.order_by(
         LotteryRecord.created_at.desc()
@@ -526,7 +532,25 @@ def get_all_lottery_records(
     current_user: User = Depends(get_current_admin_user),
     db: Session = Depends(get_db)
 ):
-    query = db.query(LotteryRecord)
+    count_query = db.query(LotteryRecord)
+    
+    if user_id:
+        count_query = count_query.filter(LotteryRecord.user_id == user_id)
+    if prize_id:
+        count_query = count_query.filter(LotteryRecord.prize_id == prize_id)
+    if start_date:
+        start = datetime.strptime(start_date, "%Y-%m-%d")
+        count_query = count_query.filter(LotteryRecord.created_at >= start)
+    if end_date:
+        end = datetime.strptime(end_date, "%Y-%m-%d") + timedelta(days=1)
+        count_query = count_query.filter(LotteryRecord.created_at < end)
+    
+    total = count_query.count()
+    
+    query = db.query(LotteryRecord).options(
+        joinedload(LotteryRecord.lottery_type),
+        joinedload(LotteryRecord.user)
+    )
     
     if user_id:
         query = query.filter(LotteryRecord.user_id == user_id)
@@ -538,8 +562,6 @@ def get_all_lottery_records(
     if end_date:
         end = datetime.strptime(end_date, "%Y-%m-%d") + timedelta(days=1)
         query = query.filter(LotteryRecord.created_at < end)
-    
-    total = query.count()
     
     records = query.order_by(
         LotteryRecord.created_at.desc()
