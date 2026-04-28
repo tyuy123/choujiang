@@ -166,6 +166,10 @@ const enterLottery = (lotteryType: LotteryType) => {
 }
 
 const openPurchaseModal = () => {
+  if (!userStore.isLoggedIn) {
+    showLoginModal.value = true
+    return
+  }
   showPurchaseModal.value = true
 }
 

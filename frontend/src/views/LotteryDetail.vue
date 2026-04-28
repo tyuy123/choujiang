@@ -146,7 +146,7 @@
           </div>
           
           <button 
-            v-if="userStore.diamonds < spinCost && !isSpinning"
+            v-if="userStore.isLoggedIn && userStore.diamonds < spinCost && !isSpinning"
             class="purchase-shortcut glow-button"
             @click="openPurchaseModal"
           >
@@ -310,6 +310,10 @@ const fetchPrizes = async () => {
 }
 
 const openPurchaseModal = () => {
+  if (!userStore.isLoggedIn) {
+    showLoginModal.value = true
+    return
+  }
   showPurchaseModal.value = true
 }
 
