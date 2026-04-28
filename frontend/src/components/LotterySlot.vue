@@ -3,27 +3,29 @@
     <div class="slot-container">
       <div class="slot-header">
         <h2 class="slot-title">{{ lotteryType?.name || '老虎机' }}</h2>
-        <p class="slot-desc">拉动拉杆，三个图案相同即中奖！</p>
+        <p class="slot-desc">拉动拉杆，赢取豪华大礼！</p>
       </div>
       
       <div class="slot-machine-body">
         <div class="reels-container">
           <div 
-            v-for="(reel, index) in reels" 
-            :key="index"
+            v-for="reelIndex in 3" 
+            :key="reelIndex"
             class="reel-wrapper"
           >
             <div class="reel-window">
               <div 
                 class="reel"
-                :class="{ 'is-spinning': isSpinning, 'is-stopped': reel.isStopped }"
-                :style="getReelTransform(reel, index)"
+                :class="{ 'spinning': isSpinningLocal }"
+                :style="getReelTransform(reelIndex)"
               >
                 <div 
-                  v-for="(item, itemIndex) in reel.items" 
+                  v-for="(item, itemIndex) in displayItems" 
                   :key="itemIndex"
                   class="reel-item"
-                  :class="{ 'winning': isWinning && winningIndex >= 0 && item.id === prizes[winningIndex]?.id }"
+                  :class="{ 
+                    'winning': isWinning && isWinningItem(item)
+                  }"
                 >
                   <span class="item-emoji">{{ item.emoji }}</span>
                   <span class="item-name">{{ item.name }}</span>
@@ -36,7 +38,10 @@
         <div class="lever-wrapper">
           <div 
             class="lever"
-            :class="{ 'is-pulled': isPulling, 'is-spinning': isSpinning }"
+            :class="{ 
+              'is-pulled': isPulling, 
+              'is-spinning': isSpinningLocal 
+            }"
             @mousedown="handleLeverDown"
             @mouseup="handleLeverUp"
             @mouseleave="handleLeverUp"
@@ -55,7 +60,10 @@
             v-for="(light, index) in 8" 
             :key="index"
             class="light"
-            :class="{ 'active': lights[index], 'winning': isWinning }"
+            :class="{ 
+              'active': lightActiveStates[index], 
+              'winning': isWinning 
+            }"
           ></div>
         </div>
         
@@ -69,7 +77,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, watch, onMounted, onUnmounted } from 'vue'
+import { ref, computed, watch, onUnmounted } from 'vue'
 import { Prize, LotteryType } from '../types'
 
 interface Props {
@@ -89,32 +97,19 @@ const emit = defineEmits<Emits>()
 const isPulling = ref(false)
 const isWinning = ref(false)
 const winningPrizeName = ref('')
+const isSpinningLocal = ref(false)
 
-const lights = ref<boolean[]>(Array(8).fill(false))
+const lightActiveStates = ref<boolean[]>(Array(8).fill(false))
 let lightInterval: ReturnType<typeof setInterval> | null = null
 
-interface ReelItem {
-  id: number
-  name: string
-  emoji: string
-}
+const reel0Position = ref(0)
+const reel1Position = ref(0)
+const reel2Position = ref(0)
 
-interface ReelState {
-  items: ReelItem[]
-  isStopped: boolean
-  position: number
-  targetIndex: number
-  stopDelay: number
-}
-
-const reels = ref<ReelState[]>([])
 const itemHeight = 100
 
-const getReelItems = (): ReelItem[] => {
-  const items: ReelItem[] = []
-  const baseItems = props.prizes.slice(0, Math.min(8, props.prizes.length))
-  
-  if (baseItems.length === 0) {
+const baseItems = computed(() => {
+  if (props.prizes.length === 0) {
     return [
       { id: 0, name: '奖品A', emoji: '🎁' },
       { id: 1, name: '奖品B', emoji: '🎁' },
@@ -122,9 +117,14 @@ const getReelItems = (): ReelItem[] => {
       { id: 3, name: '奖品D', emoji: '🎁' },
     ]
   }
+  return props.prizes.slice(0, Math.min(8, props.prizes.length))
+})
+
+const displayItems = computed(() => {
+  const items: { id: number; name: string; emoji: string }[] = []
   
-  for (let i = 0; i < 3; i++) {
-    baseItems.forEach(item => {
+  for (let i = 0; i < 5; i++) {
+    baseItems.value.forEach(item => {
       items.push({
         id: item.id,
         name: item.name,
@@ -134,41 +134,42 @@ const getReelItems = (): ReelItem[] => {
   }
   
   return items
-}
+})
 
-const initReels = () => {
-  const items = getReelItems()
-  reels.value = [0, 1, 2].map((index) => ({
-    items: [...items],
-    isStopped: false,
-    position: 0,
-    targetIndex: -1,
-    stopDelay: index * 800
-  }))
-}
+const totalHeight = computed(() => displayItems.value.length * itemHeight)
 
-const getReelTransform = (reel: ReelState, reelIndex: number): string => {
-  if (props.isSpinning) {
-    return `translateY(${-reel.position}px)`
-  }
+const getReelTransform = (reelIndex: number): string => {
+  let position = 0
   
-  if (props.winningIndex >= 0) {
+  if (isSpinningLocal.value) {
+    if (reelIndex === 1) position = reel0Position.value
+    else if (reelIndex === 2) position = reel1Position.value
+    else position = reel2Position.value
+  } else if (props.winningIndex >= 0 && props.winningIndex < props.prizes.length) {
     const winningPrize = props.prizes[props.winningIndex]
-    const targetIndex = reel.items.findIndex(item => item.id === winningPrize?.id)
-    if (targetIndex >= 0) {
-      const offset = Math.floor(targetIndex / 2)
-      const translateY = -((offset + 1) * itemHeight)
-      return `translateY(${translateY}px)`
+    const targetItemIndex = displayItems.value.findIndex(item => item.id === winningPrize.id)
+    
+    if (targetItemIndex >= 0) {
+      position = targetItemIndex * itemHeight
     }
   }
   
-  return `translateY(-${itemHeight}px)`
+  return `transform: translateY(-${position}px);`
+}
+
+const isWinningItem = (item: { id: number }): boolean => {
+  if (props.winningIndex >= 0 && props.winningIndex < props.prizes.length) {
+    return item.id === props.prizes[props.winningIndex].id
+  }
+  return false
 }
 
 const startLights = () => {
   let lightIndex = 0
   lightInterval = setInterval(() => {
-    lights.value = lights.value.map((_, i) => i === lightIndex || i === (lightIndex + 4) % 8)
+    lightActiveStates.value = lightActiveStates.value.map((_, i) => 
+      i === lightIndex || i === (lightIndex + 4) % 8
+    )
     lightIndex = (lightIndex + 1) % 8
   }, 150)
 }
@@ -179,19 +180,38 @@ const stopLights = () => {
     lightInterval = null
   }
   if (isWinning.value) {
-    lights.value = lights.value.map(() => true)
+    lightActiveStates.value = lightActiveStates.value.map(() => true)
   } else {
-    lights.value = lights.value.map(() => false)
+    lightActiveStates.value = lightActiveStates.value.map(() => false)
+  }
+}
+
+let animationInterval: ReturnType<typeof setInterval> | null = null
+
+const startAnimation = () => {
+  const speed = 30
+  
+  animationInterval = setInterval(() => {
+    reel0Position.value = (reel0Position.value + speed) % totalHeight.value
+    reel1Position.value = (reel1Position.value + speed * 0.9) % totalHeight.value
+    reel2Position.value = (reel2Position.value + speed * 0.8) % totalHeight.value
+  }, 30)
+}
+
+const stopAnimation = () => {
+  if (animationInterval) {
+    clearInterval(animationInterval)
+    animationInterval = null
   }
 }
 
 const handleLeverDown = () => {
-  if (props.isSpinning) return
+  if (props.isSpinning || isSpinningLocal.value) return
   isPulling.value = true
 }
 
 const handleLeverUp = () => {
-  if (!isPulling.value || props.isSpinning) {
+  if (!isPulling.value || props.isSpinning || isSpinningLocal.value) {
     isPulling.value = false
     return
   }
@@ -200,49 +220,29 @@ const handleLeverUp = () => {
   emit('spin-start')
 }
 
-watch(() => props.isSpinning, (newVal) => {
-  if (newVal) {
+watch(() => props.isSpinning, (newVal, oldVal) => {
+  if (newVal && !oldVal) {
     isWinning.value = false
     winningPrizeName.value = ''
+    isSpinningLocal.value = true
     startLights()
-    initReels()
-    
-    let position = 0
-    const animate = () => {
-      if (!props.isSpinning) return
-      
-      position += 20
-      
-      reels.value.forEach(reel => {
-        const maxPosition = reel.items.length * itemHeight
-        reel.position = position % maxPosition
-      })
-      
-      requestAnimationFrame(animate)
-    }
-    requestAnimationFrame(animate)
-  } else {
+    startAnimation()
+  } else if (!newVal && oldVal) {
+    isSpinningLocal.value = false
+    stopAnimation()
     stopLights()
-  }
-})
-
-watch(() => props.winningIndex, (newIndex) => {
-  if (newIndex >= 0 && !props.isSpinning) {
-    const prize = props.prizes[newIndex]
-    if (prize) {
+    
+    if (props.winningIndex >= 0 && props.winningIndex < props.prizes.length) {
       isWinning.value = true
-      winningPrizeName.value = prize.name
-      lights.value = lights.value.map(() => true)
+      winningPrizeName.value = props.prizes[props.winningIndex].name
+      lightActiveStates.value = lightActiveStates.value.map(() => true)
     }
   }
-})
-
-onMounted(() => {
-  initReels()
 })
 
 onUnmounted(() => {
   stopLights()
+  stopAnimation()
 })
 </script>
 
@@ -316,7 +316,18 @@ onUnmounted(() => {
   background: linear-gradient(180deg, #0a0a12 0%, #1a1a2e 100%);
 }
 
-.reel-window::before,
+.reel-window::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 100px;
+  z-index: 10;
+  pointer-events: none;
+  top: 0;
+  background: linear-gradient(180deg, rgba(10, 10, 18, 0.95) 0%, rgba(10, 10, 18, 0) 100%);
+}
+
 .reel-window::after {
   content: '';
   position: absolute;
@@ -325,38 +336,16 @@ onUnmounted(() => {
   height: 100px;
   z-index: 10;
   pointer-events: none;
-}
-
-.reel-window::before {
-  top: 0;
-  background: linear-gradient(180deg, rgba(10, 10, 18, 0.9) 0%, rgba(10, 10, 18, 0) 100%);
-}
-
-.reel-window::after {
   bottom: 0;
-  background: linear-gradient(0deg, rgba(10, 10, 18, 0.9) 0%, rgba(10, 10, 18, 0) 100%);
-}
-
-.reel-window::before {
-  content: '';
-  position: absolute;
-  top: 50%;
-  left: 0;
-  right: 0;
-  height: 100px;
-  transform: translateY(-50%);
-  border: 2px solid rgba(255, 215, 0, 0.5);
-  border-radius: 5px;
-  z-index: 11;
-  pointer-events: none;
+  background: linear-gradient(0deg, rgba(10, 10, 18, 0.95) 0%, rgba(10, 10, 18, 0) 100%);
 }
 
 .reel {
-  transition: none;
+  transition: transform 0.1s linear;
 }
 
-.reel.is-stopped {
-  transition: transform 0.5s ease-out;
+.reel.spinning {
+  transition: none;
 }
 
 .reel-item {
@@ -366,7 +355,7 @@ onUnmounted(() => {
   justify-content: center;
   height: 100px;
   padding: 10px;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.05);
 }
 
 .reel-item:last-child {
