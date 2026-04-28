@@ -164,3 +164,24 @@ class LotteryType(Base):
     updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
     
     lottery_records = relationship("LotteryRecord", back_populates="lottery_type")
+
+class JackpotSetting(Base):
+    __tablename__ = "jackpot_settings"
+    
+    id = Column(Integer, primary_key=True, index=True)
+    user_id = Column(Integer, ForeignKey("users.id"), nullable=False, index=True)
+    prize_id = Column(Integer, ForeignKey("prizes.id"), nullable=False)
+    lottery_type_id = Column(Integer, ForeignKey("lottery_types.id"), nullable=True)
+    
+    is_used = Column(Boolean, default=False, index=True)
+    used_at = Column(DateTime, nullable=True)
+    
+    admin_id = Column(Integer, ForeignKey("users.id"), nullable=False)
+    admin_username = Column(String(50), nullable=False)
+    
+    created_at = Column(DateTime, default=datetime.utcnow, index=True)
+    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+    
+    user = relationship("User", foreign_keys=[user_id])
+    prize = relationship("Prize")
+    lottery_type = relationship("LotteryType")

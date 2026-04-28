@@ -1,12 +1,12 @@
 from fastapi import APIRouter, Depends, HTTPException, status, Query
 from sqlalchemy.orm import Session, joinedload
 from sqlalchemy import func
-from typing import Optional, List
+from typing import Optional, List, Dict
 import random
 from datetime import datetime, timedelta
 from pydantic import BaseModel, Field
 from app.database import get_db
-from app.models import User, Prize, LotteryRecord, DiamondTransaction, SystemConfig, Order, LotteryType, OperationLog
+from app.models import User, Prize, LotteryRecord, DiamondTransaction, SystemConfig, Order, LotteryType, OperationLog, JackpotSetting
 from app.models import TransactionType, OrderStatus, OperationType
 from app.schemas import (
     LotteryResult, LotteryRecordResponse, PaginatedResponse, 
@@ -103,6 +103,49 @@ def select_prize(available_prizes: List[Prize]) -> Prize:
     
     return selected_prize
 
+def get_pending_jackpot_setting(
+    db: Session, 
+    user_id: int, 
+    lottery_type_id: Optional[int] = None
+) -> Optional[JackpotSetting]:
+    query = db.query(JackpotSetting).filter(
+        JackpotSetting.user_id == user_id,
+        JackpotSetting.is_used == False
+    )
+    
+    pending_settings = query.order_by(JackpotSetting.created_at.asc()).all()
+    
+    if not pending_settings:
+        return None
+    
+    if lottery_type_id:
+        for setting in pending_settings:
+            if setting.lottery_type_id is None or setting.lottery_type_id == lottery_type_id:
+                return setting
+        return None
+    
+    return pending_settings[0]
+
+def use_jackpot_setting(
+    db: Session, 
+    setting: JackpotSetting
+) -> Prize:
+    prize = db.query(Prize).filter(
+        Prize.id == setting.prize_id,
+        Prize.is_active == True
+    ).first()
+    
+    if not prize:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="指定的奖品已不存在"
+        )
+    
+    setting.is_used = True
+    setting.used_at = datetime.utcnow()
+    
+    return prize
+
 @router.post("/spin", response_model=LotteryResult)
 def spin_lottery(
     current_user: User = Depends(get_current_user),
@@ -125,7 +168,18 @@ def spin_lottery(
             detail="暂无可用奖品"
         )
     
-    selected_prize = select_prize(available_prizes)
+    jackpot_setting = get_pending_jackpot_setting(
+        db, 
+        current_user.id, 
+        lottery_type_id=lottery_type.id if lottery_type else None
+    )
+    
+    is_forced_jackpot = False
+    if jackpot_setting:
+        selected_prize = use_jackpot_setting(db, jackpot_setting)
+        is_forced_jackpot = True
+    else:
+        selected_prize = select_prize(available_prizes)
     
     balance_before = current_user.diamonds
     current_user.diamonds -= spin_cost
@@ -161,9 +215,15 @@ def spin_lottery(
         )
         db.add(win_transaction)
     
+    record_lottery_type_id = None
+    if jackpot_setting and jackpot_setting.lottery_type_id:
+        record_lottery_type_id = jackpot_setting.lottery_type_id
+    else:
+        record_lottery_type_id = lottery_type.id if lottery_type else None
+    
     lottery_record = LotteryRecord(
         user_id=current_user.id,
-        lottery_type_id=lottery_type.id if lottery_type else None,
+        lottery_type_id=record_lottery_type_id,
         prize_id=selected_prize.id,
         prize_name=selected_prize.name,
         prize_emoji=selected_prize.emoji,
@@ -175,11 +235,15 @@ def spin_lottery(
     db.commit()
     db.refresh(current_user)
     
-    is_jackpot = check_is_jackpot(db, selected_prize)
+    is_jackpot = check_is_jackpot(db, selected_prize) or is_forced_jackpot
+    
+    message = f"恭喜获得 {selected_prize.name}！"
+    if is_forced_jackpot:
+        message = f"🎉 恭喜中大奖！获得 {selected_prize.name}！"
     
     return LotteryResult(
         success=True,
-        message=f"恭喜获得 {selected_prize.name}！",
+        message=message,
         prize_name=selected_prize.name,
         prize_emoji=selected_prize.emoji,
         prize_id=selected_prize.id,
@@ -621,38 +685,27 @@ def admin_grant_jackpot(
                 detail="抽奖类型不存在"
             )
     
-    diamonds_earned = 0
-    if prize.name == DIAMONDS_PRIZE_NAME:
-        diamonds_earned = DIAMONDS_PRIZE_VALUE
-        target_user.diamonds += diamonds_earned
+    existing_pending = db.query(JackpotSetting).filter(
+        JackpotSetting.user_id == target_user.id,
+        JackpotSetting.is_used == False
+    ).first()
     
-    if prize.quantity > 0:
-        prize.quantity -= 1
-    
-    balance_before = target_user.diamonds - diamonds_earned
-    
-    if diamonds_earned > 0:
-        win_transaction = DiamondTransaction(
-            user_id=target_user.id,
-            transaction_type=TransactionType.LOTTERY_WIN,
-            amount=diamonds_earned,
-            balance_before=balance_before,
-            balance_after=target_user.diamonds,
-            description=f"管理员手动设置大奖获得钻石",
-            related_type="lottery"
+    if existing_pending:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="该用户已有待使用的大奖设置，请先让用户抽奖使用后再设置"
         )
-        db.add(win_transaction)
     
-    lottery_record = LotteryRecord(
+    jackpot_setting = JackpotSetting(
         user_id=target_user.id,
-        lottery_type_id=lottery_type.id if lottery_type else None,
         prize_id=prize.id,
-        prize_name=prize.name,
-        prize_emoji=prize.emoji,
-        diamonds_spent=0,
-        diamonds_earned=diamonds_earned
+        lottery_type_id=lottery_type.id if lottery_type else None,
+        admin_id=current_user.id,
+        admin_username=current_user.username
     )
-    db.add(lottery_record)
+    db.add(jackpot_setting)
+    
+    lottery_type_name = lottery_type.name if lottery_type else "任意类型"
     
     operation_log = OperationLog(
         admin_id=current_user.id,
@@ -661,20 +714,18 @@ def admin_grant_jackpot(
         target_type="user",
         target_id=target_user.id,
         target_name=target_user.username,
-        description=f"管理员手动设置大奖：{prize.name}"
+        description=f"管理员设置下次抽奖大奖：{prize.name}，抽奖类型：{lottery_type_name}"
     )
     db.add(operation_log)
     
     db.commit()
-    db.refresh(target_user)
     
     return {
         "success": True,
-        "message": f"已成功为用户 {target_user.username} 设置大奖：{prize.name}",
+        "message": f"已成功为用户 {target_user.username} 设置下次抽奖大奖：{prize.name}。用户下次抽奖时将中此奖品！",
         "user_id": target_user.id,
         "username": target_user.username,
         "prize_name": prize.name,
         "prize_emoji": prize.emoji,
-        "diamonds_earned": diamonds_earned,
-        "remaining_diamonds": target_user.diamonds
+        "lottery_type_name": lottery_type_name
     }
