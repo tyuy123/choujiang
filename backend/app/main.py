@@ -51,6 +51,15 @@ def init_default_lottery_types(db: Session):
             "cost_per_spin": 1000,
             "is_active": True,
             "sort_order": 2
+        },
+        {
+            "name": "老虎机",
+            "type_code": "slot",
+            "description": "经典老虎机抽奖，三个滚轮图案相同即中奖",
+            "cover_image": None,
+            "cost_per_spin": 1000,
+            "is_active": True,
+            "sort_order": 3
         }
     ]
     

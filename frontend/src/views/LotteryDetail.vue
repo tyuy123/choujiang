@@ -100,6 +100,18 @@
             </div>
           </template>
           
+          <template v-else-if="lotteryType.type_code === 'slot'">
+            <div class="slot-wrapper">
+              <LotterySlot 
+                :prizes="prizes"
+                :lottery-type="lotteryType"
+                :is-spinning="isSpinning"
+                :winning-index="winningIndex"
+                @spin-start="handleSpinStart"
+              />
+            </div>
+          </template>
+          
           <template v-else>
             <div class="unsupported-type">
               <span class="type-icon">🎁</span>
@@ -211,6 +223,7 @@ import { useRouter, useRoute } from 'vue-router'
 import { useUserStore } from '../stores/userStore'
 import LotteryWheel from '../components/LotteryWheel.vue'
 import LotteryGrid from '../components/LotteryGrid.vue'
+import LotterySlot from '../components/LotterySlot.vue'
 import PurchaseDiamondsModal from '../components/PurchaseDiamondsModal.vue'
 import BatchLotteryResult from '../components/BatchLotteryResult.vue'
 import JackpotNotice from '../components/JackpotNotice.vue'
@@ -435,6 +448,23 @@ const handleSingleSpin = async () => {
       
       showSingleResult.value = true
     }, 3500)
+  } else if (lotteryType.value?.type_code === 'slot') {
+    winningIndex.value = prizeIndex
+    lastWonIndex.value = prizeIndex
+    resultPrize.value = prizes.value[prizeIndex] || null
+    diamondsEarned.value = result.diamonds_earned
+    
+    userStore.updateDiamonds(result.remaining_diamonds)
+    
+    setTimeout(() => {
+      isSpinning.value = false
+      
+      if (result.is_jackpot && resultPrize.value) {
+        showJackpot(userStore.user?.username || '', resultPrize.value.name)
+      }
+      
+      showSingleResult.value = true
+    }, 4500)
   }
 }
 
@@ -491,6 +521,23 @@ const handleBatchSpin = async (count: number) => {
       
       showBatchResult.value = true
     }, 3500)
+  } else if (lotteryType.value?.type_code === 'slot') {
+    winningIndex.value = prizeIndex
+    lastWonIndex.value = prizeIndex
+    batchResult.value = result
+    
+    userStore.updateDiamonds(result.remaining_diamonds)
+    
+    setTimeout(() => {
+      isSpinning.value = false
+      
+      if (result.jackpot_prizes.length > 0) {
+        const firstJackpot = result.jackpot_prizes[0]
+        showJackpot(userStore.user?.username || '', firstJackpot.prize_name)
+      }
+      
+      showBatchResult.value = true
+    }, 4500)
   }
 }
 
