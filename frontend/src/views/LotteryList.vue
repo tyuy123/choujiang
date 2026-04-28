@@ -9,24 +9,36 @@
         <h1 class="logo glow-text">🎰 幸运抽奖大厅</h1>
       </div>
       <div class="nav-right">
-        <div class="user-diamonds" @click="openPurchaseModal">
-          <span class="diamonds-icon">💎</span>
-          <span class="diamonds-value">{{ userStore.diamonds.toLocaleString() }}</span>
-          <span class="diamonds-label">钻石</span>
-          <span class="plus-icon">+</span>
-        </div>
-        <div class="user-info">
-          <span class="username">{{ userStore.user?.username }}</span>
-          <router-link v-if="userStore.isAdmin" to="/admin" class="admin-link">
-            后台管理
-          </router-link>
-          <router-link to="/profile" class="profile-link">
-            个人中心
-          </router-link>
-          <button @click="handleLogout" class="logout-button">
-            退出
-          </button>
-        </div>
+        <template v-if="userStore.isLoggedIn">
+          <div class="user-diamonds" @click="openPurchaseModal">
+            <span class="diamonds-icon">💎</span>
+            <span class="diamonds-value">{{ userStore.diamonds.toLocaleString() }}</span>
+            <span class="diamonds-label">钻石</span>
+            <span class="plus-icon">+</span>
+          </div>
+          <div class="user-info">
+            <span class="username">{{ userStore.user?.username }}</span>
+            <router-link v-if="userStore.isAdmin" to="/admin" class="admin-link">
+              后台管理
+            </router-link>
+            <router-link to="/profile" class="profile-link">
+              个人中心
+            </router-link>
+            <button @click="handleLogout" class="logout-button">
+              退出
+            </button>
+          </div>
+        </template>
+        <template v-else>
+          <div class="guest-buttons">
+            <button @click="showLoginModal = true" class="login-button glow-button">
+              登录
+            </button>
+            <router-link to="/register" class="register-link-button">
+              注册
+            </router-link>
+          </div>
+        </template>
       </div>
     </nav>
     
@@ -84,6 +96,11 @@
       v-model:visible="showPurchaseModal"
       @success="handlePurchaseSuccess"
     />
+    
+    <LoginModal 
+      v-model:visible="showLoginModal"
+      @success="handleLoginSuccess"
+    />
   </div>
 </template>
 
@@ -93,6 +110,7 @@ import { useRouter } from 'vue-router'
 import { useUserStore } from '../stores/userStore'
 import { LotteryType } from '../types'
 import PurchaseDiamondsModal from '../components/PurchaseDiamondsModal.vue'
+import LoginModal from '../components/LoginModal.vue'
 import api from '../api'
 
 const router = useRouter()
@@ -101,6 +119,7 @@ const userStore = useUserStore()
 const lotteryTypes = ref<LotteryType[]>([])
 const loading = ref(true)
 const showPurchaseModal = ref(false)
+const showLoginModal = ref(false)
 
 const getStarStyle = (i: number) => {
   const left = Math.random() * 100
@@ -157,6 +176,10 @@ const handlePurchaseSuccess = () => {
 const handleLogout = () => {
   userStore.logout()
   router.push('/login')
+}
+
+const handleLoginSuccess = () => {
+  userStore.refreshUserInfo()
 }
 
 onMounted(() => {
@@ -330,6 +353,46 @@ onMounted(() => {
 
 .logout-button:hover {
   background: rgba(255, 107, 107, 0.1);
+}
+
+.guest-buttons {
+  display: flex;
+  align-items: center;
+  gap: 15px;
+}
+
+.login-button {
+  padding: 10px 25px;
+  font-weight: bold;
+  color: #1a1a2e;
+  background: linear-gradient(135deg, #ffd700 0%, #ff8c00 100%);
+  border: none;
+  border-radius: 20px;
+  cursor: pointer;
+  transition: all 0.3s ease;
+  font-size: 0.95rem;
+}
+
+.login-button:hover {
+  transform: scale(1.05);
+  box-shadow: 0 0 20px rgba(255, 215, 0, 0.5);
+}
+
+.register-link-button {
+  padding: 8px 20px;
+  color: #e0e0e0;
+  background: transparent;
+  border: 1px solid rgba(255, 255, 255, 0.3);
+  border-radius: 20px;
+  cursor: pointer;
+  transition: all 0.3s ease;
+  font-size: 0.9rem;
+  text-decoration: none;
+}
+
+.register-link-button:hover {
+  border-color: #ffd700;
+  color: #ffd700;
 }
 
 .main-content {

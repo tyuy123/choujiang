@@ -23,21 +23,33 @@
         </h1>
       </div>
       <div class="nav-right">
-        <div class="user-diamonds" @click="openPurchaseModal">
-          <span class="diamonds-icon">💎</span>
-          <span class="diamonds-value">{{ userStore.diamonds.toLocaleString() }}</span>
-          <span class="diamonds-label">钻石</span>
-          <span class="plus-icon">+</span>
-        </div>
-        <div class="user-info">
-          <span class="username">{{ userStore.user?.username }}</span>
-          <router-link v-if="userStore.isAdmin" to="/admin" class="admin-link">
-            后台管理
-          </router-link>
-          <button @click="handleLogout" class="logout-button">
-            退出
-          </button>
-        </div>
+        <template v-if="userStore.isLoggedIn">
+          <div class="user-diamonds" @click="openPurchaseModal">
+            <span class="diamonds-icon">💎</span>
+            <span class="diamonds-value">{{ userStore.diamonds.toLocaleString() }}</span>
+            <span class="diamonds-label">钻石</span>
+            <span class="plus-icon">+</span>
+          </div>
+          <div class="user-info">
+            <span class="username">{{ userStore.user?.username }}</span>
+            <router-link v-if="userStore.isAdmin" to="/admin" class="admin-link">
+              后台管理
+            </router-link>
+            <button @click="handleLogout" class="logout-button">
+              退出
+            </button>
+          </div>
+        </template>
+        <template v-else>
+          <div class="guest-buttons">
+            <button @click="showLoginModal = true" class="login-button glow-button">
+              登录
+            </button>
+            <router-link to="/register" class="register-link-button">
+              注册
+            </router-link>
+          </div>
+        </template>
       </div>
     </nav>
     
@@ -185,6 +197,11 @@
       v-model:visible="showPurchaseModal"
       @success="handlePurchaseSuccess"
     />
+    
+    <LoginModal 
+      v-model:visible="showLoginModal"
+      @success="handleLoginSuccess"
+    />
   </div>
 </template>
 
@@ -197,6 +214,7 @@ import LotteryGrid from '../components/LotteryGrid.vue'
 import PurchaseDiamondsModal from '../components/PurchaseDiamondsModal.vue'
 import BatchLotteryResult from '../components/BatchLotteryResult.vue'
 import JackpotNotice from '../components/JackpotNotice.vue'
+import LoginModal from '../components/LoginModal.vue'
 import { 
   Prize, 
   LotteryType,
@@ -223,6 +241,8 @@ const currentSpinCount = ref(1)
 const showSingleResult = ref(false)
 const showBatchResult = ref(false)
 const showPurchaseModal = ref(false)
+const showLoginModal = ref(false)
+const pendingSpinCount = ref<number | null>(null)
 const resultPrize = ref<Prize | null>(null)
 const lastWonIndex = ref(-1)
 const diamondsEarned = ref(0)
@@ -300,11 +320,31 @@ const handlePurchaseSuccess = () => {
 const startSpin = (count: number) => {
   if (isSpinning.value) return
   
+  if (!userStore.isLoggedIn) {
+    pendingSpinCount.value = count
+    showLoginModal.value = true
+    return
+  }
+  
   const totalCost = spinCost.value * count
   if (userStore.diamonds < totalCost) return
   
   currentSpinCount.value = count
   handleSpinStart()
+}
+
+const handleLoginSuccess = () => {
+  userStore.refreshUserInfo()
+  
+  if (pendingSpinCount.value !== null) {
+    const count = pendingSpinCount.value
+    pendingSpinCount.value = null
+    currentSpinCount.value = count
+    
+    setTimeout(() => {
+      handleSpinStart()
+    }, 300)
+  }
 }
 
 const handleSpinStart = async () => {
@@ -622,6 +662,46 @@ watch(() => route.params.id, () => {
 
 .logout-button:hover {
   background: rgba(255, 107, 107, 0.1);
+}
+
+.guest-buttons {
+  display: flex;
+  align-items: center;
+  gap: 15px;
+}
+
+.login-button {
+  padding: 10px 25px;
+  font-weight: bold;
+  color: #1a1a2e;
+  background: linear-gradient(135deg, #ffd700 0%, #ff8c00 100%);
+  border: none;
+  border-radius: 20px;
+  cursor: pointer;
+  transition: all 0.3s ease;
+  font-size: 0.95rem;
+}
+
+.login-button:hover {
+  transform: scale(1.05);
+  box-shadow: 0 0 20px rgba(255, 215, 0, 0.5);
+}
+
+.register-link-button {
+  padding: 8px 20px;
+  color: #e0e0e0;
+  background: transparent;
+  border: 1px solid rgba(255, 255, 255, 0.3);
+  border-radius: 20px;
+  cursor: pointer;
+  transition: all 0.3s ease;
+  font-size: 0.9rem;
+  text-decoration: none;
+}
+
+.register-link-button:hover {
+  border-color: #ffd700;
+  color: #ffd700;
 }
 
 .main-content {

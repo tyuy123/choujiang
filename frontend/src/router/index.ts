@@ -28,13 +28,13 @@ const routes: RouteRecordRaw[] = [
     path: '/lottery-list',
     name: 'LotteryList',
     component: () => import('../views/LotteryList.vue'),
-    meta: { requiresAuth: true }
+    meta: { requiresAuth: false }
   },
   {
     path: '/lottery/:id',
     name: 'LotteryDetail',
     component: () => import('../views/LotteryDetail.vue'),
-    meta: { requiresAuth: true }
+    meta: { requiresAuth: false }
   },
   {
     path: '/admin',
