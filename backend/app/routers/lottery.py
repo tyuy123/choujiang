@@ -5,7 +5,7 @@ from typing import Optional, List
 import random
 from datetime import datetime, timedelta
 from app.database import get_db
-from app.models import User, Prize, LotteryRecord, DiamondTransaction, SystemConfig, Order
+from app.models import User, Prize, LotteryRecord, DiamondTransaction, SystemConfig, Order, LotteryType
 from app.models import TransactionType, OrderStatus
 from app.schemas import (
     LotteryResult, LotteryRecordResponse, PaginatedResponse, 
@@ -26,6 +26,19 @@ JACKPOT_PRIZES = ["苹果手机", "华为手机", "苹果笔记本电脑", "1000
 def get_config_value(db: Session, key: str, default: str) -> str:
     config = db.query(SystemConfig).filter(SystemConfig.config_key == key).first()
     return config.config_value if config else default
+
+def get_lottery_type(db: Session, type_id: Optional[int] = None) -> Optional[LotteryType]:
+    if type_id:
+        return db.query(LotteryType).filter(
+            LotteryType.id == type_id,
+            LotteryType.is_active == True
+        ).first()
+    return None
+
+def get_spin_cost(db: Session, lottery_type: Optional[LotteryType] = None) -> int:
+    if lottery_type:
+        return lottery_type.cost_per_spin
+    return int(get_config_value(db, "lottery.cost_per_spin", str(SPIN_COST)))
 
 def generate_order_no() -> str:
     now = datetime.now()
@@ -92,9 +105,11 @@ def select_prize(available_prizes: List[Prize]) -> Prize:
 @router.post("/spin", response_model=LotteryResult)
 def spin_lottery(
     current_user: User = Depends(get_current_user),
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_db),
+    lottery_type_id: Optional[int] = Query(None, description="抽奖类型ID")
 ):
-    spin_cost = int(get_config_value(db, "lottery.cost_per_spin", str(SPIN_COST)))
+    lottery_type = get_lottery_type(db, lottery_type_id)
+    spin_cost = get_spin_cost(db, lottery_type)
     
     if current_user.diamonds < spin_cost:
         raise HTTPException(
@@ -147,6 +162,7 @@ def spin_lottery(
     
     lottery_record = LotteryRecord(
         user_id=current_user.id,
+        lottery_type_id=lottery_type.id if lottery_type else None,
         prize_id=selected_prize.id,
         prize_name=selected_prize.name,
         prize_emoji=selected_prize.emoji,
@@ -176,9 +192,11 @@ def spin_lottery(
 def batch_spin_lottery(
     request: BatchLotteryRequest,
     current_user: User = Depends(get_current_user),
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_db),
+    lottery_type_id: Optional[int] = Query(None, description="抽奖类型ID")
 ):
-    spin_cost = int(get_config_value(db, "lottery.cost_per_spin", str(SPIN_COST)))
+    lottery_type = get_lottery_type(db, lottery_type_id)
+    spin_cost = get_spin_cost(db, lottery_type)
     count = request.count
     
     total_cost = spin_cost * count
@@ -232,6 +250,7 @@ def batch_spin_lottery(
         
         lottery_record = LotteryRecord(
             user_id=current_user.id,
+            lottery_type_id=lottery_type.id if lottery_type else None,
             prize_id=selected_prize.id,
             prize_name=selected_prize.name,
             prize_emoji=selected_prize.emoji,

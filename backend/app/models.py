@@ -74,6 +74,7 @@ class LotteryRecord(Base):
     
     id = Column(Integer, primary_key=True, index=True)
     user_id = Column(Integer, ForeignKey("users.id"), nullable=False)
+    lottery_type_id = Column(Integer, ForeignKey("lottery_types.id"), nullable=True)
     prize_id = Column(Integer, ForeignKey("prizes.id"), nullable=True)
     prize_name = Column(String(100), nullable=False)
     prize_emoji = Column(String(10), nullable=True)
@@ -82,6 +83,7 @@ class LotteryRecord(Base):
     created_at = Column(DateTime, default=datetime.utcnow)
     
     user = relationship("User", back_populates="lottery_records")
+    lottery_type = relationship("LotteryType", back_populates="lottery_records")
     prize = relationship("Prize", back_populates="lottery_records")
 
 class DiamondTransaction(Base):
@@ -146,3 +148,19 @@ class SystemConfig(Base):
     is_editable = Column(Boolean, default=True)
     created_at = Column(DateTime, default=datetime.utcnow)
     updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+
+class LotteryType(Base):
+    __tablename__ = "lottery_types"
+    
+    id = Column(Integer, primary_key=True, index=True)
+    name = Column(String(100), nullable=False)
+    type_code = Column(String(50), unique=True, index=True, nullable=False)
+    description = Column(Text, nullable=True)
+    cover_image = Column(String(500), nullable=True)
+    cost_per_spin = Column(Integer, default=1000)
+    is_active = Column(Boolean, default=True)
+    sort_order = Column(Integer, default=0)
+    created_at = Column(DateTime, default=datetime.utcnow)
+    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+    
+    lottery_records = relationship("LotteryRecord", back_populates="lottery_type")

@@ -3,10 +3,10 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import HTMLResponse
 from sqlalchemy.orm import Session
 from app.database import engine, Base, get_db
-from app.models import User, Prize
+from app.models import User, Prize, LotteryType
 from app.auth import get_password_hash
 from app.config import settings
-from app.routers import auth, users, prizes, lottery, system
+from app.routers import auth, users, prizes, lottery, system, lottery_types
 from app.routers.system import init_default_configs
 
 Base.metadata.create_all(bind=engine)
@@ -30,6 +30,48 @@ app.include_router(users.router, prefix="/api")
 app.include_router(prizes.router, prefix="/api")
 app.include_router(lottery.router, prefix="/api")
 app.include_router(system.router, prefix="/api")
+app.include_router(lottery_types.router, prefix="/api")
+
+def init_default_lottery_types(db: Session):
+    default_types = [
+        {
+            "name": "幸运圆盘",
+            "type_code": "wheel",
+            "description": "经典圆盘抽奖，转动转盘赢取奖品",
+            "cover_image": None,
+            "cost_per_spin": 1000,
+            "is_active": True,
+            "sort_order": 1
+        },
+        {
+            "name": "九宫格抽奖",
+            "type_code": "grid",
+            "description": "跑马灯式九宫格抽奖，灯光闪烁不停",
+            "cover_image": None,
+            "cost_per_spin": 1000,
+            "is_active": True,
+            "sort_order": 2
+        }
+    ]
+    
+    for type_data in default_types:
+        existing = db.query(LotteryType).filter(
+            LotteryType.type_code == type_data["type_code"]
+        ).first()
+        
+        if not existing:
+            lottery_type = LotteryType(
+                name=type_data["name"],
+                type_code=type_data["type_code"],
+                description=type_data["description"],
+                cover_image=type_data["cover_image"],
+                cost_per_spin=type_data["cost_per_spin"],
+                is_active=type_data["is_active"],
+                sort_order=type_data["sort_order"]
+            )
+            db.add(lottery_type)
+    
+    db.commit()
 
 def init_default_data():
     db = next(get_db())
@@ -74,6 +116,7 @@ def init_default_data():
             )
             db.add(prize)
     
+    init_default_lottery_types(db)
     db.commit()
 
 @app.on_event("startup")

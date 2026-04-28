@@ -98,6 +98,19 @@ export interface SystemConfig {
   updated_at: string
 }
 
+export interface LotteryType {
+  id: number
+  name: string
+  type_code: string
+  description: string | null
+  cover_image: string | null
+  cost_per_spin: number
+  is_active: boolean
+  sort_order: number
+  created_at: string
+  updated_at: string
+}
+
 export interface LoginRequest {
   username?: string
   phone?: string

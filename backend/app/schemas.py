@@ -320,3 +320,31 @@ class ApiResponse(BaseModel):
     success: bool
     message: str
     data: Optional[Any] = None
+
+class LotteryTypeBase(BaseModel):
+    name: str = Field(..., min_length=1, max_length=100)
+    type_code: str = Field(..., min_length=1, max_length=50)
+    description: Optional[str] = None
+    cover_image: Optional[str] = None
+    cost_per_spin: int = Field(1000, ge=0)
+    is_active: bool = True
+    sort_order: int = 0
+
+class LotteryTypeCreate(LotteryTypeBase):
+    pass
+
+class LotteryTypeUpdate(BaseModel):
+    name: Optional[str] = Field(None, min_length=1, max_length=100)
+    description: Optional[str] = None
+    cover_image: Optional[str] = None
+    cost_per_spin: Optional[int] = Field(None, ge=0)
+    is_active: Optional[bool] = None
+    sort_order: Optional[int] = None
+
+class LotteryTypeResponse(LotteryTypeBase):
+    id: int
+    created_at: datetime
+    updated_at: datetime
+    
+    class Config:
+        from_attributes = True

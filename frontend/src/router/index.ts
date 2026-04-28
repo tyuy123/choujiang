@@ -4,7 +4,7 @@ import { useUserStore } from '../stores/userStore'
 const routes: RouteRecordRaw[] = [
   {
     path: '/',
-    redirect: '/lottery'
+    redirect: '/lottery-list'
   },
   {
     path: '/login',
@@ -22,6 +22,18 @@ const routes: RouteRecordRaw[] = [
     path: '/lottery',
     name: 'Lottery',
     component: () => import('../views/Lottery.vue'),
+    meta: { requiresAuth: true }
+  },
+  {
+    path: '/lottery-list',
+    name: 'LotteryList',
+    component: () => import('../views/LotteryList.vue'),
+    meta: { requiresAuth: true }
+  },
+  {
+    path: '/lottery/:id',
+    name: 'LotteryDetail',
+    component: () => import('../views/LotteryDetail.vue'),
     meta: { requiresAuth: true }
   },
   {
