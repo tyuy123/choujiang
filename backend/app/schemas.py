@@ -134,6 +134,8 @@ class LotteryRecordBase(BaseModel):
 class LotteryRecordResponse(BaseModel):
     id: int
     user_id: int
+    lottery_type_id: Optional[int] = None
+    lottery_type_name: Optional[str] = None
     prize_id: Optional[int]
     prize_name: str
     prize_emoji: Optional[str] = None

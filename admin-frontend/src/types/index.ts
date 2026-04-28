@@ -28,8 +28,11 @@ export interface Prize {
 export interface LotteryRecord {
   id: number
   user_id: number
+  lottery_type_id: number | null
+  lottery_type_name: string | null
   prize_id: number | null
   prize_name: string
+  prize_emoji: string | null
   diamonds_spent: number
   diamonds_earned: number
   created_at: string

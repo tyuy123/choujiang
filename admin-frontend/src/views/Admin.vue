@@ -42,6 +42,10 @@
         <span class="menu-icon">⚙️</span>
         <span>系统配置</span>
       </div>
+      <div class="menu-item" :class="{ active: activeTab === 'grant-jackpot' }" @click="activeTab = 'grant-jackpot'">
+        <span class="menu-icon">🎊</span>
+        <span>设置大奖</span>
+      </div>
     </div>
     
     <div class="main-content">
@@ -301,11 +305,12 @@
         </div>
         
         <div class="table-container">
-          <table class="data-table">
+          <table class="data-table records-table">
             <thead>
               <tr>
                 <th>ID</th>
-                <th>用户ID</th>
+                <th>用户</th>
+                <th>抽奖类型</th>
                 <th>奖品</th>
                 <th>消耗钻石</th>
                 <th>获得钻石</th>
@@ -315,10 +320,29 @@
             <tbody>
               <tr v-for="record in records" :key="record.id">
                 <td>{{ record.id }}</td>
-                <td>{{ record.user_id }}</td>
-                <td>{{ record.prize_name }}</td>
+                <td>
+                  <span class="user-info-cell">
+                    <span class="user-id">ID: {{ record.user_id }}</span>
+                    <span v-if="record.user" class="user-name">{{ record.user.username }}</span>
+                  </span>
+                </td>
+                <td>
+                  <span class="lottery-type-badge">
+                    {{ record.lottery_type_name || '默认' }}
+                  </span>
+                </td>
+                <td>
+                  <span class="prize-cell">
+                    <span class="prize-emoji">{{ record.prize_emoji || '🎁' }}</span>
+                    <span class="prize-name">{{ record.prize_name }}</span>
+                  </span>
+                </td>
                 <td>{{ record.diamonds_spent.toLocaleString() }}</td>
-                <td>{{ record.diamonds_earned.toLocaleString() }}</td>
+                <td>
+                  <span :class="{ 'positive': record.diamonds_earned > 0 }">
+                    {{ record.diamonds_earned.toLocaleString() }}
+                  </span>
+                </td>
                 <td>{{ formatTime(record.created_at) }}</td>
               </tr>
             </tbody>
@@ -506,6 +530,103 @@
           暂无配置数据
         </div>
       </div>
+      
+      <div v-if="activeTab === 'grant-jackpot'" class="tab-content">
+        <h2 class="tab-title">🎊 设置大奖</h2>
+        <p class="tab-subtitle">为指定用户手动设置大奖，无需消耗钻石</p>
+        
+        <div class="grant-form">
+          <div class="form-group">
+            <label class="form-label">选择用户</label>
+            <div class="user-select-wrapper">
+              <input 
+                v-model="grantUserSearch" 
+                type="text" 
+                class="search-input" 
+                placeholder="搜索用户名或手机号..."
+                @input="searchGrantUsers"
+              />
+              <div v-if="grantUserOptions.length > 0" class="user-dropdown">
+                <div 
+                  v-for="user in grantUserOptions" 
+                  :key="user.id"
+                  class="user-option"
+                  @click="selectGrantUser(user)"
+                >
+                  <span class="user-name">{{ user.username }}</span>
+                  <span class="user-phone">{{ user.phone }}</span>
+                  <span class="user-diamonds">💎 {{ user.diamonds }}</span>
+                </div>
+              </div>
+            </div>
+            <div v-if="selectedGrantUser" class="selected-user">
+              <span class="user-avatar">{{ selectedGrantUser.username?.charAt(0)?.toUpperCase() }}</span>
+              <div class="user-info">
+                <span class="user-name">{{ selectedGrantUser.username }}</span>
+                <span class="user-phone">{{ selectedGrantUser.phone }}</span>
+              </div>
+              <button @click="clearSelectedUser" class="clear-btn">✕</button>
+            </div>
+          </div>
+          
+          <div class="form-group">
+            <label class="form-label">选择奖品</label>
+            <select v-model="selectedGrantPrizeId" class="form-select">
+              <option :value="0">请选择奖品</option>
+              <option 
+                v-for="prize in prizes.filter(p => p.is_active)" 
+                :key="prize.id" 
+                :value="prize.id"
+              >
+                {{ prize.emoji }} {{ prize.name }} (💎 {{ prize.value }})
+              </option>
+            </select>
+          </div>
+          
+          <div class="form-group">
+            <label class="form-label">选择抽奖类型 (可选)</label>
+            <select v-model="selectedGrantLotteryTypeId" class="form-select">
+              <option :value="0">默认抽奖</option>
+              <option 
+                v-for="type in lotteryTypes.filter(t => t.is_active)" 
+                :key="type.id" 
+                :value="type.id"
+              >
+                {{ type.name }}
+              </option>
+            </select>
+          </div>
+          
+          <div v-if="selectedGrantUser && selectedGrantPrizeId > 0" class="grant-preview">
+            <h4 class="preview-title">预览</h4>
+            <div class="preview-content">
+              <div class="preview-item">
+                <span class="preview-label">用户:</span>
+                <span class="preview-value">{{ selectedGrantUser.username }}</span>
+              </div>
+              <div class="preview-item">
+                <span class="preview-label">奖品:</span>
+                <span class="preview-value">
+                  {{ selectedGrantPrize?.emoji }} {{ selectedGrantPrize?.name }}
+                </span>
+              </div>
+              <div v-if="selectedGrantLotteryTypeId > 0" class="preview-item">
+                <span class="preview-label">抽奖类型:</span>
+                <span class="preview-value">{{ selectedGrantLotteryType?.name }}</span>
+              </div>
+            </div>
+          </div>
+          
+          <button 
+            @click="handleGrantJackpot" 
+            :disabled="!selectedGrantUser || selectedGrantPrizeId <= 0 || isGranting"
+            class="grant-btn"
+          >
+            <span v-if="isGranting">设置中...</span>
+            <span v-else>🎊 确认设置大奖</span>
+          </button>
+        </div>
+      </div>
     </div>
     
     <div v-if="showAddPrizeModal || showEditPrizeModal" class="modal-overlay">
@@ -681,7 +802,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, watch, onMounted } from 'vue'
+import { ref, watch, onMounted, computed } from 'vue'
 import { useRouter } from 'vue-router'
 import { useUserStore } from '../stores/userStore'
 import { User, Prize, LotteryRecord, LotteryStats, SystemConfig, LotteryType, PaginatedResponse } from '../types'
@@ -690,7 +811,7 @@ import api from '../api'
 const router = useRouter()
 const userStore = useUserStore()
 
-const activeTab = ref<'stats' | 'users' | 'prizes' | 'records' | 'lottery-types' | 'configs'>('stats')
+const activeTab = ref<'stats' | 'users' | 'prizes' | 'records' | 'lottery-types' | 'configs' | 'grant-jackpot'>('stats')
 
 const stats = ref<LotteryStats>({
   total_spins: 0,
@@ -744,6 +865,94 @@ const editingConfigId = ref<number | null>(null)
 const editingConfigValue = ref<any>('')
 const configPage = ref(1)
 const configPageSize = 20
+
+const grantUserSearch = ref('')
+const grantUserOptions = ref<User[]>([])
+const selectedGrantUser = ref<User | null>(null)
+const selectedGrantPrizeId = ref(0)
+const selectedGrantLotteryTypeId = ref(0)
+const isGranting = ref(false)
+
+const selectedGrantPrize = computed(() => {
+  return prizes.value.find(p => p.id === selectedGrantPrizeId.value) || null
+})
+
+const selectedGrantLotteryType = computed(() => {
+  return lotteryTypes.value.find(t => t.id === selectedGrantLotteryTypeId.value) || null
+})
+
+let grantSearchDebounceTimer: ReturnType<typeof setTimeout> | null = null
+
+const searchGrantUsers = () => {
+  if (grantSearchDebounceTimer) {
+    clearTimeout(grantSearchDebounceTimer)
+  }
+  
+  grantSearchDebounceTimer = setTimeout(async () => {
+    if (!grantUserSearch.value || grantUserSearch.value.length < 1) {
+      grantUserOptions.value = []
+      return
+    }
+    
+    try {
+      const params: any = {
+        page: 1,
+        page_size: 10,
+        search: grantUserSearch.value
+      }
+      
+      const response = await api.get<PaginatedResponse<User>>('/users/', { params })
+      grantUserOptions.value = response.data.data
+    } catch (err) {
+      console.error('Failed to search users:', err)
+      grantUserOptions.value = []
+    }
+  }, 300)
+}
+
+const selectGrantUser = (user: User) => {
+  selectedGrantUser.value = user
+  grantUserOptions.value = []
+  grantUserSearch.value = ''
+}
+
+const clearSelectedUser = () => {
+  selectedGrantUser.value = null
+}
+
+const handleGrantJackpot = async () => {
+  if (!selectedGrantUser.value || selectedGrantPrizeId.value <= 0) {
+    alert('请选择用户和奖品')
+    return
+  }
+  
+  isGranting.value = true
+  
+  try {
+    const payload: any = {
+      user_id: selectedGrantUser.value.id,
+      prize_id: selectedGrantPrizeId.value
+    }
+    
+    if (selectedGrantLotteryTypeId.value > 0) {
+      payload.lottery_type_id = selectedGrantLotteryTypeId.value
+    }
+    
+    const response = await api.post('/lottery/admin-grant-jackpot', payload)
+    
+    alert(`设置成功！已为用户 ${selectedGrantUser.value.username} 设置大奖：${selectedGrantPrize.value?.name}`)
+    
+    selectedGrantUser.value = null
+    selectedGrantPrizeId.value = 0
+    selectedGrantLotteryTypeId.value = 0
+    
+    fetchStats()
+  } catch (err: any) {
+    alert(err.response?.data?.detail || '设置失败')
+  } finally {
+    isGranting.value = false
+  }
+}
 
 const getStarStyle = (i: number) => {
   const left = Math.random() * 100
@@ -1104,6 +1313,10 @@ watch(activeTab, (newTab) => {
   if (newTab === 'records') fetchRecords()
   if (newTab === 'lottery-types') fetchLotteryTypes()
   if (newTab === 'configs') fetchConfigs()
+  if (newTab === 'grant-jackpot') {
+    if (prizes.value.length === 0) fetchPrizes()
+    if (lotteryTypes.value.length === 0) fetchLotteryTypes()
+  }
 })
 
 onMounted(() => {
@@ -1937,5 +2150,248 @@ onMounted(() => {
     flex: 1;
     min-width: 100px;
   }
+}
+
+.tab-subtitle {
+  color: #a0a0a0;
+  font-size: 0.95rem;
+  margin-top: -10px;
+  margin-bottom: 25px;
+}
+
+.grant-form {
+  max-width: 500px;
+  margin: 0 auto;
+}
+
+.user-select-wrapper {
+  position: relative;
+}
+
+.user-dropdown {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  right: 0;
+  background: #1a1a2e;
+  border: 1px solid rgba(255, 215, 0, 0.3);
+  border-radius: 10px;
+  margin-top: 5px;
+  max-height: 200px;
+  overflow-y: auto;
+  z-index: 100;
+}
+
+.user-option {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 15px;
+  cursor: pointer;
+  transition: background 0.2s ease;
+}
+
+.user-option:hover {
+  background: rgba(255, 215, 0, 0.1);
+}
+
+.user-option .user-name {
+  color: #fff;
+  font-weight: 500;
+  min-width: 100px;
+}
+
+.user-option .user-phone {
+  color: #a0a0a0;
+  font-size: 0.85rem;
+  min-width: 120px;
+}
+
+.user-option .user-diamonds {
+  color: #ffd700;
+  font-size: 0.9rem;
+  margin-left: auto;
+}
+
+.selected-user {
+  display: flex;
+  align-items: center;
+  gap: 15px;
+  padding: 15px;
+  background: rgba(255, 215, 0, 0.1);
+  border-radius: 10px;
+  margin-top: 10px;
+}
+
+.selected-user .user-avatar {
+  width: 50px;
+  height: 50px;
+  background: linear-gradient(135deg, #ffd700 0%, #ff8c00 100%);
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.5rem;
+  font-weight: bold;
+  color: #1a1a2e;
+}
+
+.selected-user .user-info {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.selected-user .user-info .user-name {
+  color: #fff;
+  font-weight: 600;
+  font-size: 1.1rem;
+}
+
+.selected-user .user-info .user-phone {
+  color: #a0a0a0;
+  font-size: 0.9rem;
+}
+
+.selected-user .clear-btn {
+  margin-left: auto;
+  background: rgba(255, 107, 107, 0.2);
+  color: #ff6b6b;
+  border: none;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  cursor: pointer;
+  font-size: 1rem;
+  transition: all 0.2s ease;
+}
+
+.selected-user .clear-btn:hover {
+  background: rgba(255, 107, 107, 0.3);
+}
+
+.form-select {
+  width: 100%;
+  padding: 12px 20px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 2px solid rgba(255, 255, 255, 0.1);
+  border-radius: 10px;
+  color: #fff;
+  font-size: 0.95rem;
+  cursor: pointer;
+  transition: all 0.3s ease;
+}
+
+.form-select:focus {
+  outline: none;
+  border-color: #ffd700;
+}
+
+.form-select option {
+  background: #1a1a2e;
+  color: #fff;
+}
+
+.grant-preview {
+  background: linear-gradient(135deg, rgba(255, 215, 0, 0.1) 0%, rgba(255, 139, 0, 0.1) 100%);
+  border: 1px solid rgba(255, 215, 0, 0.3);
+  border-radius: 15px;
+  padding: 20px;
+  margin-bottom: 20px;
+}
+
+.preview-title {
+  color: #ffd700;
+  font-size: 1.1rem;
+  margin: 0 0 15px 0;
+}
+
+.preview-content {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.preview-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.preview-label {
+  color: #a0a0a0;
+  min-width: 80px;
+}
+
+.preview-value {
+  color: #fff;
+  font-weight: 500;
+}
+
+.grant-btn {
+  width: 100%;
+  padding: 15px 30px;
+  background: linear-gradient(135deg, #ffd700 0%, #ff8c00 100%);
+  color: #1a1a2e;
+  border: none;
+  border-radius: 15px;
+  cursor: pointer;
+  font-weight: bold;
+  font-size: 1.1rem;
+  transition: all 0.3s ease;
+}
+
+.grant-btn:hover:not(:disabled) {
+  transform: translateY(-2px);
+  box-shadow: 0 5px 20px rgba(255, 215, 0, 0.4);
+}
+
+.grant-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.records-table .user-info-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.records-table .user-id {
+  color: #a0a0a0;
+  font-size: 0.8rem;
+}
+
+.records-table .user-name {
+  color: #fff;
+  font-weight: 500;
+}
+
+.records-table .lottery-type-badge {
+  display: inline-block;
+  padding: 4px 10px;
+  background: rgba(102, 126, 234, 0.2);
+  color: #667eea;
+  border-radius: 10px;
+  font-size: 0.85rem;
+}
+
+.records-table .prize-cell {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.records-table .prize-cell .prize-emoji {
+  font-size: 1.3rem;
+}
+
+.records-table .prize-cell .prize-name {
+  color: #fff;
+}
+
+.records-table .positive {
+  color: #22c55e;
+  font-weight: 500;
 }
 </style>

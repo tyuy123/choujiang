@@ -4,9 +4,10 @@ from sqlalchemy import func
 from typing import Optional, List
 import random
 from datetime import datetime, timedelta
+from pydantic import BaseModel, Field
 from app.database import get_db
-from app.models import User, Prize, LotteryRecord, DiamondTransaction, SystemConfig, Order, LotteryType
-from app.models import TransactionType, OrderStatus
+from app.models import User, Prize, LotteryRecord, DiamondTransaction, SystemConfig, Order, LotteryType, OperationLog
+from app.models import TransactionType, OrderStatus, OperationType
 from app.schemas import (
     LotteryResult, LotteryRecordResponse, PaginatedResponse, 
     PurchaseDiamondsRequest, PurchaseDiamondsResponse,
@@ -459,4 +460,199 @@ def get_lottery_stats(
 def get_jackpot_prizes():
     return {
         "jackpot_prizes": JACKPOT_PRIZES
+    }
+
+def build_record_response(record: LotteryRecord) -> dict:
+    response = {
+        "id": record.id,
+        "user_id": record.user_id,
+        "lottery_type_id": record.lottery_type_id,
+        "lottery_type_name": record.lottery_type.name if record.lottery_type else "默认抽奖",
+        "prize_id": record.prize_id,
+        "prize_name": record.prize_name,
+        "prize_emoji": record.prize_emoji,
+        "diamonds_spent": record.diamonds_spent,
+        "diamonds_earned": record.diamonds_earned,
+        "created_at": record.created_at,
+        "user": {
+            "id": record.user.id,
+            "username": record.user.username,
+            "phone": record.user.phone,
+            "diamonds": record.user.diamonds,
+            "is_active": record.user.is_active,
+            "is_admin": record.user.is_admin,
+            "avatar": record.user.avatar,
+            "nickname": record.user.nickname,
+            "created_at": record.user.created_at,
+            "updated_at": record.user.updated_at
+        } if record.user else None
+    }
+    return response
+
+@router.get("/history", response_model=PaginatedResponse)
+def get_my_lottery_history(
+    page: int = Query(1, ge=1),
+    page_size: int = Query(10, ge=1, le=100),
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db)
+):
+    query = db.query(LotteryRecord).filter(
+        LotteryRecord.user_id == current_user.id
+    )
+    
+    total = query.count()
+    
+    records = query.order_by(
+        LotteryRecord.created_at.desc()
+    ).offset(
+        (page - 1) * page_size
+    ).limit(page_size).all()
+    
+    return PaginatedResponse(
+        total=total,
+        page=page,
+        page_size=page_size,
+        data=[build_record_response(record) for record in records]
+    )
+
+@router.get("/records", response_model=PaginatedResponse)
+def get_all_lottery_records(
+    page: int = Query(1, ge=1),
+    page_size: int = Query(10, ge=1, le=100),
+    user_id: Optional[int] = None,
+    prize_id: Optional[int] = None,
+    start_date: Optional[str] = None,
+    end_date: Optional[str] = None,
+    current_user: User = Depends(get_current_admin_user),
+    db: Session = Depends(get_db)
+):
+    query = db.query(LotteryRecord)
+    
+    if user_id:
+        query = query.filter(LotteryRecord.user_id == user_id)
+    if prize_id:
+        query = query.filter(LotteryRecord.prize_id == prize_id)
+    if start_date:
+        start = datetime.strptime(start_date, "%Y-%m-%d")
+        query = query.filter(LotteryRecord.created_at >= start)
+    if end_date:
+        end = datetime.strptime(end_date, "%Y-%m-%d") + timedelta(days=1)
+        query = query.filter(LotteryRecord.created_at < end)
+    
+    total = query.count()
+    
+    records = query.order_by(
+        LotteryRecord.created_at.desc()
+    ).offset(
+        (page - 1) * page_size
+    ).limit(page_size).all()
+    
+    return PaginatedResponse(
+        total=total,
+        page=page,
+        page_size=page_size,
+        data=[build_record_response(record) for record in records]
+    )
+
+class GrantJackpotRequest(BaseModel):
+    user_id: int = Field(..., description="中奖用户ID")
+    prize_id: int = Field(..., description="中奖奖品ID")
+    lottery_type_id: Optional[int] = Field(None, description="抽奖类型ID")
+
+@router.post("/admin-grant-jackpot")
+def admin_grant_jackpot(
+    request: GrantJackpotRequest,
+    current_user: User = Depends(get_current_admin_user),
+    db: Session = Depends(get_db)
+):
+    target_user = db.query(User).filter(
+        User.id == request.user_id,
+        User.is_active == True
+    ).first()
+    
+    if not target_user:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="用户不存在"
+        )
+    
+    prize = db.query(Prize).filter(
+        Prize.id == request.prize_id,
+        Prize.is_active == True
+    ).first()
+    
+    if not prize:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="奖品不存在"
+        )
+    
+    lottery_type = None
+    if request.lottery_type_id:
+        lottery_type = db.query(LotteryType).filter(
+            LotteryType.id == request.lottery_type_id,
+            LotteryType.is_active == True
+        ).first()
+        if not lottery_type:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="抽奖类型不存在"
+            )
+    
+    diamonds_earned = 0
+    if prize.name == DIAMONDS_PRIZE_NAME:
+        diamonds_earned = DIAMONDS_PRIZE_VALUE
+        target_user.diamonds += diamonds_earned
+    
+    if prize.quantity > 0:
+        prize.quantity -= 1
+    
+    balance_before = target_user.diamonds - diamonds_earned
+    
+    if diamonds_earned > 0:
+        win_transaction = DiamondTransaction(
+            user_id=target_user.id,
+            transaction_type=TransactionType.LOTTERY_WIN,
+            amount=diamonds_earned,
+            balance_before=balance_before,
+            balance_after=target_user.diamonds,
+            description=f"管理员手动设置大奖获得钻石",
+            related_type="lottery"
+        )
+        db.add(win_transaction)
+    
+    lottery_record = LotteryRecord(
+        user_id=target_user.id,
+        lottery_type_id=lottery_type.id if lottery_type else None,
+        prize_id=prize.id,
+        prize_name=prize.name,
+        prize_emoji=prize.emoji,
+        diamonds_spent=0,
+        diamonds_earned=diamonds_earned
+    )
+    db.add(lottery_record)
+    
+    operation_log = OperationLog(
+        admin_id=current_user.id,
+        admin_username=current_user.username,
+        operation_type=OperationType.OTHER,
+        target_type="user",
+        target_id=target_user.id,
+        target_name=target_user.username,
+        description=f"管理员手动设置大奖：{prize.name}"
+    )
+    db.add(operation_log)
+    
+    db.commit()
+    db.refresh(target_user)
+    
+    return {
+        "success": True,
+        "message": f"已成功为用户 {target_user.username} 设置大奖：{prize.name}",
+        "user_id": target_user.id,
+        "username": target_user.username,
+        "prize_name": prize.name,
+        "prize_emoji": prize.emoji,
+        "diamonds_earned": diamonds_earned,
+        "remaining_diamonds": target_user.diamonds
     }
