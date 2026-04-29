@@ -229,6 +229,12 @@
       :result="batchResult"
     />
     
+    <MysteryPrizeModal
+      v-model:visible="showMysteryPrize"
+      :duplicate-prize-name="duplicatePrizeName"
+      @confirm="handleMysteryPrizeConfirm"
+    />
+    
     <PurchaseDiamondsModal 
       v-model:visible="showPurchaseModal"
       @success="handlePurchaseSuccess"
@@ -253,6 +259,7 @@ import LotteryHammer from '../components/LotteryHammer.vue'
 import PurchaseDiamondsModal from '../components/PurchaseDiamondsModal.vue'
 import BatchLotteryResult from '../components/BatchLotteryResult.vue'
 import JackpotNotice from '../components/JackpotNotice.vue'
+import MysteryPrizeModal from '../components/MysteryPrizeModal.vue'
 import LoginModal from '../components/LoginModal.vue'
 import { 
   Prize, 
@@ -295,7 +302,36 @@ const showJackpotNotice = ref(false)
 const jackpotUsername = ref('')
 const jackpotPrizeName = ref('')
 
+const showMysteryPrize = ref(false)
+const duplicatePrizeName = ref('')
+
 const JACKPOT_PRIZES = ["苹果手机", "华为手机", "苹果笔记本电脑", "1000元现金"]
+
+const findDuplicatePrize = (prizes: { prize_id: number; prize_name: string }[]): { hasDuplicate: boolean; duplicateName: string } => {
+  const prizeCount: Record<number, { count: number; name: string }> = {}
+  
+  for (const prize of prizes) {
+    if (prizeCount[prize.prize_id]) {
+      prizeCount[prize.prize_id].count++
+      if (prizeCount[prize.prize_id].count >= 2) {
+        return {
+          hasDuplicate: true,
+          duplicateName: prize.prize_name
+        }
+      }
+    } else {
+      prizeCount[prize.prize_id] = {
+        count: 1,
+        name: prize.prize_name
+      }
+    }
+  }
+  
+  return {
+    hasDuplicate: false,
+    duplicateName: ''
+  }
+}
 
 const getStarStyle = (i: number) => {
   const left = Math.random() * 100
@@ -558,6 +594,8 @@ const handleBatchSpin = async (count: number) => {
     
     userStore.updateDiamonds(result.remaining_diamonds)
     
+    const duplicateCheck = findDuplicatePrize(result.prizes)
+    
     setTimeout(() => {
       isSpinning.value = false
       
@@ -566,7 +604,12 @@ const handleBatchSpin = async (count: number) => {
         showJackpot(userStore.user?.username || '', firstJackpot.prize_name)
       }
       
-      showBatchResult.value = true
+      if (duplicateCheck.hasDuplicate) {
+        duplicatePrizeName.value = duplicateCheck.duplicateName
+        showMysteryPrize.value = true
+      } else {
+        showBatchResult.value = true
+      }
     }, 4200)
   } else if (lotteryType.value?.type_code === 'grid') {
     winningIndex.value = prizeIndex
@@ -627,16 +670,58 @@ const handleLogout = () => {
   router.push('/login')
 }
 
+const handleMysteryPrizeConfirm = async () => {
+  try {
+    const response = await api.get<LotteryType[]>('/lottery-types/all')
+    const gridType = response.data.find(t => t.type_code === 'grid')
+    
+    if (gridType) {
+      localStorage.setItem('free_spin_10', 'true')
+      router.push({
+        name: 'LotteryDetail',
+        params: {
+          id: gridType.id
+        }
+      })
+    } else {
+      router.push('/lottery-list')
+    }
+  } catch (err) {
+    console.error('Failed to navigate to grid lottery:', err)
+    router.push('/lottery-list')
+  }
+}
+
 onMounted(() => {
   fetchLotteryType()
   fetchPrizes()
   userStore.refreshUserInfo()
+  
+  const freeSpin10 = localStorage.getItem('free_spin_10')
+  if (freeSpin10 === 'true') {
+    localStorage.removeItem('free_spin_10')
+    setTimeout(() => {
+      if (lotteryType.value?.type_code === 'grid') {
+        startSpin(10)
+      }
+    }, 500)
+  }
 })
 
 watch(() => route.params.id, () => {
   fetchLotteryType()
   lastWonIndex.value = -1
   winningIndex.value = -1
+  
+  const freeSpin10 = localStorage.getItem('free_spin_10')
+  if (freeSpin10 === 'true') {
+    localStorage.removeItem('free_spin_10')
+    setTimeout(() => {
+      if (lotteryType.value?.type_code === 'grid') {
+        startSpin(10)
+      }
+    }, 500)
+  }
 })
 </script>
 
