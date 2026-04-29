@@ -67,6 +67,8 @@ export interface LoginRequest {
   username?: string
   phone?: string
   password: string
+  captcha_id: string
+  captcha_code: string
 }
 
 export interface RegisterRequest {

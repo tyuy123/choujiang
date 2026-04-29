@@ -69,6 +69,17 @@
           />
         </div>
         
+        <div class="form-group">
+          <label class="form-label">验证码</label>
+          <CaptchaInput 
+            ref="captchaRef"
+            inputId="captcha"
+            v-model:captchaId="captchaId"
+            v-model:captchaCode="captchaCode"
+            refreshTitle="点击刷新验证码"
+          />
+        </div>
+        
         <div v-if="error" class="error-message">
           {{ error }}
         </div>
@@ -99,6 +110,7 @@
 import { ref, computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useUserStore } from '../stores/userStore'
+import CaptchaInput from '../components/CaptchaInput.vue'
 
 const route = useRoute()
 const router = useRouter()
@@ -110,6 +122,10 @@ const credentials = ref({
   phone: '',
   password: ''
 })
+
+const captchaId = ref('')
+const captchaCode = ref('')
+const captchaRef = ref<InstanceType<typeof CaptchaInput> | null>(null)
 
 const isLoading = computed(() => userStore.isLoading)
 const error = computed(() => userStore.error)
@@ -130,7 +146,9 @@ const getStarStyle = (i: number) => {
 
 const handleLogin = async () => {
   const loginData = {
-    password: credentials.value.password
+    password: credentials.value.password,
+    captcha_id: captchaId.value,
+    captcha_code: captchaCode.value
   }
   
   if (loginType.value === 'username') {
@@ -144,6 +162,10 @@ const handleLogin = async () => {
   if (success) {
     const redirect = route.query.redirect as string || '/lottery'
     router.push(redirect)
+  } else {
+    if (captchaRef.value) {
+      captchaRef.value.refresh()
+    }
   }
 }
 </script>

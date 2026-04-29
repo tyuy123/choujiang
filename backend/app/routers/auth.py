@@ -1,16 +1,39 @@
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, status, Query
+from fastapi.responses import StreamingResponse
 from sqlalchemy.orm import Session
 from datetime import timedelta
+import io
 from app.database import get_db
 from app.models import User
 from app.schemas import UserCreate, UserLogin, UserResponse, Token
 from app.auth import verify_password, get_password_hash, create_access_token, get_current_user
 from app.config import settings
+from app.captcha_service import captcha_service
 
 router = APIRouter(prefix="/auth", tags=["认证"])
 
+@router.get("/captcha", summary="获取图形验证码")
+def get_captcha():
+    captcha_id, captcha_code = captcha_service.create_captcha()
+    image_bytes = captcha_service.generate_captcha_image(captcha_code)
+    
+    return StreamingResponse(
+        io.BytesIO(image_bytes),
+        media_type="image/png",
+        headers={
+            "X-Captcha-Id": captcha_id,
+            "Access-Control-Expose-Headers": "X-Captcha-Id"
+        }
+    )
+
 @router.post("/register", response_model=UserResponse, status_code=status.HTTP_201_CREATED)
 def register(user_data: UserCreate, db: Session = Depends(get_db)):
+    if not captcha_service.verify_captcha(user_data.captcha_id, user_data.captcha_code):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="验证码错误或已过期"
+        )
+    
     existing_user = db.query(User).filter(
         (User.username == user_data.username) | (User.phone == user_data.phone)
     ).first()
@@ -44,6 +67,12 @@ def register(user_data: UserCreate, db: Session = Depends(get_db)):
 
 @router.post("/login", response_model=Token)
 def login(login_data: UserLogin, db: Session = Depends(get_db)):
+    if not captcha_service.verify_captcha(login_data.captcha_id, login_data.captcha_code):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="验证码错误或已过期"
+        )
+    
     user = None
     
     if login_data.username:

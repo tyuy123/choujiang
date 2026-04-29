@@ -62,6 +62,17 @@
           <p v-if="passwordError" class="field-error">{{ passwordError }}</p>
         </div>
         
+        <div class="form-group">
+          <label class="form-label">验证码</label>
+          <CaptchaInput 
+            ref="captchaRef"
+            inputId="captcha"
+            v-model:captchaId="captchaId"
+            v-model:captchaCode="captchaCode"
+            refreshTitle="点击刷新验证码"
+          />
+        </div>
+        
         <div v-if="error" class="error-message">
           {{ error }}
         </div>
@@ -96,6 +107,7 @@
 import { ref, computed } from 'vue'
 import { useRouter } from 'vue-router'
 import { useUserStore } from '../stores/userStore'
+import CaptchaInput from '../components/CaptchaInput.vue'
 
 const router = useRouter()
 const userStore = useUserStore()
@@ -106,6 +118,10 @@ const formData = ref({
   password: '',
   confirmPassword: ''
 })
+
+const captchaId = ref('')
+const captchaCode = ref('')
+const captchaRef = ref<InstanceType<typeof CaptchaInput> | null>(null)
 
 const phoneError = ref('')
 const passwordError = ref('')
@@ -168,7 +184,9 @@ const handleRegister = async () => {
   const registerData = {
     username: formData.value.username,
     phone: formData.value.phone,
-    password: formData.value.password
+    password: formData.value.password,
+    captcha_id: captchaId.value,
+    captcha_code: captchaCode.value
   }
   
   const success = await userStore.register(registerData)
@@ -178,6 +196,10 @@ const handleRegister = async () => {
     setTimeout(() => {
       router.push('/login')
     }, 2000)
+  } else {
+    if (captchaRef.value) {
+      captchaRef.value.refresh()
+    }
   }
 }
 </script>
