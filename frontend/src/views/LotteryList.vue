@@ -140,6 +140,7 @@ const getTypeEmoji = (typeCode: string): string => {
     'wheel': '🎡',
     'grid': '🎯',
     'slot': '🎰',
+    'card': '🃏',
   }
   return emojis[typeCode] || '🎁'
 }

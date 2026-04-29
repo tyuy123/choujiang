@@ -112,6 +112,17 @@
             </div>
           </template>
           
+          <template v-else-if="lotteryType.type_code === 'card'">
+            <div class="card-wrapper">
+              <LotteryCard 
+                :prizes="prizes"
+                :is-spinning="isSpinning"
+                :winning-index="winningIndex"
+                @spin-start="handleSpinStart"
+              />
+            </div>
+          </template>
+          
           <template v-else>
             <div class="unsupported-type">
               <span class="type-icon">🎁</span>
@@ -224,6 +235,7 @@ import { useUserStore } from '../stores/userStore'
 import LotteryWheel from '../components/LotteryWheel.vue'
 import LotteryGrid from '../components/LotteryGrid.vue'
 import LotterySlot from '../components/LotterySlot.vue'
+import LotteryCard from '../components/LotteryCard.vue'
 import PurchaseDiamondsModal from '../components/PurchaseDiamondsModal.vue'
 import BatchLotteryResult from '../components/BatchLotteryResult.vue'
 import JackpotNotice from '../components/JackpotNotice.vue'
@@ -465,6 +477,23 @@ const handleSingleSpin = async () => {
       
       showSingleResult.value = true
     }, 4500)
+  } else if (lotteryType.value?.type_code === 'card') {
+    winningIndex.value = prizeIndex
+    lastWonIndex.value = prizeIndex
+    resultPrize.value = prizes.value[prizeIndex] || null
+    diamondsEarned.value = result.diamonds_earned
+    
+    userStore.updateDiamonds(result.remaining_diamonds)
+    
+    setTimeout(() => {
+      isSpinning.value = false
+      
+      if (result.is_jackpot && resultPrize.value) {
+        showJackpot(userStore.user?.username || '', resultPrize.value.name)
+      }
+      
+      showSingleResult.value = true
+    }, 2000)
   }
 }
 

@@ -60,6 +60,15 @@ def init_default_lottery_types(db: Session):
             "cost_per_spin": 1000,
             "is_active": True,
             "sort_order": 3
+        },
+        {
+            "name": "翻牌抽奖",
+            "type_code": "card",
+            "description": "多张卡片背面朝上，选中一张翻开，揭晓是否中奖",
+            "cover_image": None,
+            "cost_per_spin": 1000,
+            "is_active": True,
+            "sort_order": 4
         }
     ]
     
