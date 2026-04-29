@@ -489,11 +489,43 @@ defineExpose({
 
 .egg-prize.highlighted {
   border-color: #ffd700 !important;
-  animation: highlightGlow 1s infinite !important;
   box-shadow: 0 0 40px rgba(255, 215, 0, 0.9),
               inset 0 0 25px rgba(255, 215, 0, 0.3) !important;
   transform: scale(1.05) !important;
   z-index: 10 !important;
+  opacity: 1 !important;
+  position: relative;
+  overflow: visible;
+}
+
+.egg-prize.highlighted::before {
+  content: '';
+  position: absolute;
+  top: -8px;
+  left: -8px;
+  right: -8px;
+  bottom: -8px;
+  border-radius: 50% 50% 50% 50% / 60% 60% 40% 40%;
+  border: 3px solid #ffd700;
+  box-shadow: 0 0 30px rgba(255, 215, 0, 0.8);
+  animation: highlightPulse 1s infinite;
+  pointer-events: none;
+  z-index: 20;
+}
+
+@keyframes highlightPulse {
+  0%, 100% {
+    transform: scale(1);
+    opacity: 0.8;
+    box-shadow: 0 0 30px rgba(255, 215, 0, 0.8),
+                0 0 60px rgba(255, 215, 0, 0.4);
+  }
+  50% {
+    transform: scale(1.08);
+    opacity: 1;
+    box-shadow: 0 0 50px rgba(255, 215, 0, 1),
+                0 0 100px rgba(255, 215, 0, 0.6);
+  }
 }
 
 @keyframes highlightGlow {
