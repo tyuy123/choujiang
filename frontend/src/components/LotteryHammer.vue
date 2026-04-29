@@ -14,23 +14,26 @@
         :class="{
           'selected': selectedEggIndex === index,
           'cracked': crackedEggs.includes(index),
-          'highlight': highlightEggIndex === index && crackedEggs.includes(index),
+          'highlight': highlightEggIndex === index,
           'disabled': isSpinning
         }"
         @click="handleEggClick(index)"
       >
         <div class="egg-inner">
-          <div class="egg-closed" :class="{ 'shake': shakingIndex === index }">
+          <div class="egg-shell" :class="{ 'shake': shakingIndex === index }">
             <span class="egg-emoji">🥚</span>
             <div class="hammer-cursor" v-if="hammerIndex === index">
               <span class="hammer-icon">🔨</span>
             </div>
-            <div class="crack-effect" v-if="crackedEggs.includes(index)">
+            <div class="crack-effect" v-if="crackedEggs.includes(index) && !showingPrizes">
               <span class="crack-particles">✨✨✨</span>
             </div>
           </div>
-          <div class="egg-opened" :class="{ 'jackpot': isJackpotPrize(getEggPrize(index)) }">
-            <div class="prize-wrapper">
+          <div class="egg-prize" :class="{ 
+            'jackpot': isJackpotPrize(getEggPrize(index)),
+            'highlighted': highlightEggIndex === index && showingPrizes
+          }">
+            <div class="prize-content">
               <span class="prize-emoji">{{ getEggEmoji(index) }}</span>
               <span class="prize-name">{{ getEggName(index) }}</span>
               <span v-if="isJackpotPrize(getEggPrize(index))" class="jackpot-badge">大奖</span>
@@ -56,7 +59,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, watch, onMounted } from 'vue'
+import { ref, watch, onMounted } from 'vue'
 
 interface Prize {
   id: number
@@ -88,6 +91,7 @@ const crackedEggs = ref<number[]>([])
 const highlightEggIndex = ref(-1)
 const shakingIndex = ref(-1)
 const hammerIndex = ref(-1)
+const showingPrizes = ref(false)
 const eggPositions = ref<EggPosition[]>([])
 
 const JACKPOT_PRIZES = ["苹果手机", "华为手机", "苹果笔记本电脑", "1000元现金"]
@@ -114,6 +118,7 @@ const resetEggs = () => {
   highlightEggIndex.value = -1
   shakingIndex.value = -1
   hammerIndex.value = -1
+  showingPrizes.value = false
   shuffleEggs()
   emit('reset')
 }
@@ -176,7 +181,6 @@ const triggerCrackAnimation = () => {
   }
   
   highlightEggIndex.value = selectedEggIndex.value
-  
   hammerIndex.value = selectedEggIndex.value
   shakingIndex.value = selectedEggIndex.value
   
@@ -185,10 +189,14 @@ const triggerCrackAnimation = () => {
     hammerIndex.value = -1
     shakingIndex.value = -1
     
+    setTimeout(() => {
+      showingPrizes.value = true
+    }, 200)
+    
     const remainingIndices = Array.from({ length: eggCount }, (_, i) => i)
       .filter(i => i !== selectedEggIndex.value)
     
-    let delay = 300
+    let delay = 400
     remainingIndices.forEach((idx, i) => {
       setTimeout(() => {
         if (!crackedEggs.value.includes(idx)) {
@@ -198,16 +206,16 @@ const triggerCrackAnimation = () => {
         if (i === remainingIndices.length - 1) {
           setTimeout(() => {
             emit('spin-end')
-          }, 500)
+          }, 600)
         }
       }, delay)
-      delay += 200
+      delay += 250
     })
     
     if (remainingIndices.length === 0) {
       setTimeout(() => {
         emit('spin-end')
-      }, 500)
+      }, 600)
     }
   }, 600)
 }
@@ -280,7 +288,7 @@ defineExpose({
   height: 120px;
 }
 
-.egg-closed, .egg-opened {
+.egg-shell, .egg-prize {
   position: absolute;
   width: 100%;
   height: 100%;
@@ -292,7 +300,7 @@ defineExpose({
   transition: all 0.3s ease;
 }
 
-.egg-closed {
+.egg-shell {
   background: linear-gradient(135deg, #ffd700 0%, #ffb300 30%, #ff8c00 70%, #ff6b00 100%);
   box-shadow: 0 8px 25px rgba(255, 140, 0, 0.5),
               inset 0 -10px 20px rgba(0, 0, 0, 0.2),
@@ -301,7 +309,7 @@ defineExpose({
   z-index: 2;
 }
 
-.egg-item:hover:not(.disabled) .egg-closed {
+.egg-item:hover:not(.disabled) .egg-shell {
   transform: translateY(-5px) scale(1.05);
   box-shadow: 0 15px 35px rgba(255, 140, 0, 0.7),
               0 0 30px rgba(255, 215, 0, 0.4),
@@ -309,7 +317,7 @@ defineExpose({
               inset 0 10px 20px rgba(255, 255, 255, 0.3);
 }
 
-.egg-closed.shake {
+.egg-shell.shake {
   animation: eggShake 0.5s ease-in-out;
 }
 
@@ -328,19 +336,21 @@ defineExpose({
   filter: drop-shadow(0 3px 6px rgba(0, 0, 0, 0.3));
 }
 
-.egg-opened {
+.egg-prize {
   background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);
   border: 3px solid rgba(255, 215, 0, 0.5);
   box-shadow: 0 5px 20px rgba(255, 215, 0, 0.3);
   z-index: 1;
+  opacity: 0;
+  transform: scale(0.5);
 }
 
-.egg-opened.jackpot {
+.egg-prize.jackpot {
   background: linear-gradient(135deg, #2a1a2e 0%, #1e162e 100%);
   border-color: rgba(255, 71, 87, 0.6);
 }
 
-.egg-item.cracked .egg-closed {
+.egg-item.cracked .egg-shell {
   animation: eggCrack 0.4s ease-out forwards;
 }
 
@@ -359,10 +369,8 @@ defineExpose({
   }
 }
 
-.egg-item.cracked .egg-opened {
-  animation: prizeReveal 0.5s ease-out 0.3s forwards;
-  opacity: 0;
-  transform: scale(0.5);
+.egg-item.cracked .egg-prize {
+  animation: prizeReveal 0.6s ease-out 0.2s forwards;
 }
 
 @keyframes prizeReveal {
@@ -371,7 +379,7 @@ defineExpose({
     transform: scale(0.5);
   }
   70% {
-    transform: scale(1.1);
+    transform: scale(1.08);
   }
   100% {
     opacity: 1;
@@ -379,13 +387,16 @@ defineExpose({
   }
 }
 
-.prize-wrapper {
+.prize-content {
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 5px;
   padding: 10px;
   position: relative;
+  width: 100%;
+  height: 100%;
+  justify-content: center;
 }
 
 .prize-emoji {
@@ -401,8 +412,8 @@ defineExpose({
 
 .jackpot-badge {
   position: absolute;
-  top: -15px;
-  right: -10px;
+  top: 5px;
+  right: 5px;
   background: linear-gradient(135deg, #ff4757 0%, #ff6b6b 100%);
   color: #fff;
   padding: 3px 8px;
@@ -476,21 +487,23 @@ defineExpose({
   text-shadow: 0 0 10px rgba(255, 215, 0, 0.5);
 }
 
-.egg-item.highlight .egg-opened {
-  animation: highlightGlow 1s infinite;
-  border-color: #ffd700;
-  box-shadow: 0 0 30px rgba(255, 215, 0, 0.8),
-              inset 0 0 20px rgba(255, 215, 0, 0.2);
+.egg-prize.highlighted {
+  border-color: #ffd700 !important;
+  animation: highlightGlow 1s infinite !important;
+  box-shadow: 0 0 40px rgba(255, 215, 0, 0.9),
+              inset 0 0 25px rgba(255, 215, 0, 0.3) !important;
+  transform: scale(1.05) !important;
+  z-index: 10 !important;
 }
 
 @keyframes highlightGlow {
   0%, 100% {
-    box-shadow: 0 0 30px rgba(255, 215, 0, 0.8),
-                inset 0 0 20px rgba(255, 215, 0, 0.2);
+    box-shadow: 0 0 40px rgba(255, 215, 0, 0.9),
+                inset 0 0 25px rgba(255, 215, 0, 0.3);
   }
   50% {
-    box-shadow: 0 0 50px rgba(255, 215, 0, 1),
-                inset 0 0 30px rgba(255, 215, 0, 0.4);
+    box-shadow: 0 0 60px rgba(255, 215, 0, 1),
+                inset 0 0 35px rgba(255, 215, 0, 0.5);
   }
 }
 
