@@ -70,6 +70,15 @@ def init_default_lottery_types(db: Session):
             "cost_per_spin": 1000,
             "is_active": True,
             "sort_order": 4
+        },
+        {
+            "name": "砸金蛋",
+            "type_code": "hammer",
+            "description": "选择一个金蛋，用小锤子砸开，赢取惊喜奖品",
+            "cover_image": None,
+            "cost_per_spin": 1000,
+            "is_active": True,
+            "sort_order": 5
         }
     ]
     

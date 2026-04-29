@@ -124,6 +124,18 @@
             </div>
           </template>
           
+          <template v-else-if="lotteryType.type_code === 'hammer'">
+            <div class="hammer-wrapper">
+              <LotteryHammer 
+                ref="hammerRef"
+                :prizes="prizes"
+                :is-spinning="isSpinning"
+                :winning-prize-id="winningPrizeId"
+                @spin-start="handleSpinStart"
+              />
+            </div>
+          </template>
+          
           <template v-else>
             <div class="unsupported-type">
               <span class="type-icon">🎁</span>
@@ -237,6 +249,7 @@ import LotteryWheel from '../components/LotteryWheel.vue'
 import LotteryGrid from '../components/LotteryGrid.vue'
 import LotterySlot from '../components/LotterySlot.vue'
 import LotteryCard from '../components/LotteryCard.vue'
+import LotteryHammer from '../components/LotteryHammer.vue'
 import PurchaseDiamondsModal from '../components/PurchaseDiamondsModal.vue'
 import BatchLotteryResult from '../components/BatchLotteryResult.vue'
 import JackpotNotice from '../components/JackpotNotice.vue'
@@ -266,6 +279,7 @@ const winningPrizeId = ref(0)
 const currentSpinCount = ref(1)
 
 const cardRef = ref<InstanceType<typeof LotteryCard> | null>(null)
+const hammerRef = ref<InstanceType<typeof LotteryHammer> | null>(null)
 
 const showSingleResult = ref(false)
 const showBatchResult = ref(false)
@@ -498,6 +512,23 @@ const handleSingleSpin = async () => {
       
       showSingleResult.value = true
     }, 2000)
+  } else if (lotteryType.value?.type_code === 'hammer') {
+    winningPrizeId.value = result.prize_id
+    lastWonIndex.value = prizeIndex
+    resultPrize.value = prizes.value[prizeIndex] || null
+    diamondsEarned.value = result.diamonds_earned
+    
+    userStore.updateDiamonds(result.remaining_diamonds)
+    
+    setTimeout(() => {
+      isSpinning.value = false
+      
+      if (result.is_jackpot && resultPrize.value) {
+        showJackpot(userStore.user?.username || '', resultPrize.value.name)
+      }
+      
+      showSingleResult.value = true
+    }, 2000)
   }
 }
 
@@ -584,6 +615,10 @@ const closeSingleResult = () => {
   
   if (lotteryType.value?.type_code === 'card') {
     cardRef.value?.resetCards()
+  }
+  
+  if (lotteryType.value?.type_code === 'hammer') {
+    hammerRef.value?.resetEggs()
   }
 }
 
