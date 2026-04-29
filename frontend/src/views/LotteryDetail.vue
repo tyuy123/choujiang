@@ -308,12 +308,20 @@ const duplicatePrizeName = ref('')
 const JACKPOT_PRIZES = ["苹果手机", "华为手机", "苹果笔记本电脑", "1000元现金"]
 
 const findDuplicatePrize = (prizes: { prize_id: number; prize_name: string }[]): { hasDuplicate: boolean; duplicateName: string } => {
+  console.log('=== 检测重复奖品 ===')
+  console.log('奖品列表:', prizes.map(p => ({ id: p.prize_id, name: p.prize_name })))
+  
   const prizeCount: Record<number, { count: number; name: string }> = {}
   
   for (const prize of prizes) {
+    console.log(`检查奖品: id=${prize.prize_id}, name=${prize.prize_name}`)
+    
     if (prizeCount[prize.prize_id]) {
       prizeCount[prize.prize_id].count++
+      console.log(`找到重复! id=${prize.prize_id}, name=${prize.prize_name}, count=${prizeCount[prize.prize_id].count}`)
+      
       if (prizeCount[prize.prize_id].count >= 2) {
+        console.log('触发神秘大奖!')
         return {
           hasDuplicate: true,
           duplicateName: prize.prize_name
@@ -324,8 +332,12 @@ const findDuplicatePrize = (prizes: { prize_id: number; prize_name: string }[]):
         count: 1,
         name: prize.prize_name
       }
+      console.log(`新增奖品计数: id=${prize.prize_id}, name=${prize.prize_name}`)
     }
   }
+  
+  console.log('没有找到重复奖品')
+  console.log('最终计数:', prizeCount)
   
   return {
     hasDuplicate: false,
@@ -569,6 +581,10 @@ const handleSingleSpin = async () => {
 }
 
 const handleBatchSpin = async (count: number) => {
+  console.log('=== 开始批量抽奖 ===')
+  console.log('抽奖类型:', lotteryType.value?.type_code)
+  console.log('抽奖次数:', count)
+  
   const response = await api.post<BatchLotteryResultType>('/lottery/batch-spin', {
     count: count
   }, {
@@ -578,10 +594,16 @@ const handleBatchSpin = async (count: number) => {
   })
   const result = response.data
   
+  console.log('抽奖结果:', result)
+  
   const firstPrize = result.prizes[0]
   const prizeIndex = prizes.value.findIndex(p => p.id === firstPrize.prize_id)
   
+  console.log('第一个奖品:', firstPrize)
+  console.log('所有奖品:', result.prizes)
+  
   const duplicateCheck = findDuplicatePrize(result.prizes)
+  console.log('重复检测结果:', duplicateCheck)
   
   if (lotteryType.value?.type_code === 'wheel') {
     const segmentAngle = 360 / prizes.value.length
