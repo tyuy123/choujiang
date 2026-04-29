@@ -62,7 +62,7 @@ interface CardPosition {
 interface Props {
   prizes: Prize[]
   isSpinning: boolean
-  winningIndex: number
+  winningPrizeId: number
 }
 
 const props = defineProps<Props>()
@@ -139,9 +139,10 @@ const handleCardClick = (index: number) => {
 const triggerFlipAnimation = () => {
   if (selectedCardIndex.value === -1) return
   
-  const winningPrizeIndex = props.winningIndex
+  const winningPrize = props.prizes.find(p => p.id === props.winningPrizeId)
   
-  if (winningPrizeIndex >= 0 && winningPrizeIndex < props.prizes.length) {
+  if (winningPrize) {
+    const winningPrizeIndex = props.prizes.indexOf(winningPrize)
     const currentSelectedPrizeIdx = cardPositions.value[selectedCardIndex.value]?.prizeIndex
     
     if (currentSelectedPrizeIdx !== winningPrizeIndex) {

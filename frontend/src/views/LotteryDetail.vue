@@ -118,7 +118,7 @@
                 ref="cardRef"
                 :prizes="prizes"
                 :is-spinning="isSpinning"
-                :winning-index="winningIndex"
+                :winning-prize-id="winningPrizeId"
                 @spin-start="handleSpinStart"
               />
             </div>
@@ -262,6 +262,7 @@ const spinCost = computed(() => lotteryType.value?.cost_per_spin || 1000)
 const isSpinning = ref(false)
 const rotation = ref(0)
 const winningIndex = ref(-1)
+const winningPrizeId = ref(0)
 const currentSpinCount = ref(1)
 
 const cardRef = ref<InstanceType<typeof LotteryCard> | null>(null)
@@ -481,7 +482,7 @@ const handleSingleSpin = async () => {
       showSingleResult.value = true
     }, 4500)
   } else if (lotteryType.value?.type_code === 'card') {
-    winningIndex.value = prizeIndex
+    winningPrizeId.value = result.prize_id
     lastWonIndex.value = prizeIndex
     resultPrize.value = prizes.value[prizeIndex] || null
     diamondsEarned.value = result.diamonds_earned
@@ -579,6 +580,7 @@ const closeSingleResult = () => {
   diamondsEarned.value = 0
   resultPrize.value = null
   winningIndex.value = -1
+  winningPrizeId.value = 0
   
   if (lotteryType.value?.type_code === 'card') {
     cardRef.value?.resetCards()
