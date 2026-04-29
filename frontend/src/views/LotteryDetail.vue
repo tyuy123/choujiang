@@ -581,6 +581,8 @@ const handleBatchSpin = async (count: number) => {
   const firstPrize = result.prizes[0]
   const prizeIndex = prizes.value.findIndex(p => p.id === firstPrize.prize_id)
   
+  const duplicateCheck = findDuplicatePrize(result.prizes)
+  
   if (lotteryType.value?.type_code === 'wheel') {
     const segmentAngle = 360 / prizes.value.length
     const targetAngle = prizeIndex * segmentAngle + (segmentAngle / 2)
@@ -593,8 +595,6 @@ const handleBatchSpin = async (count: number) => {
     batchResult.value = result
     
     userStore.updateDiamonds(result.remaining_diamonds)
-    
-    const duplicateCheck = findDuplicatePrize(result.prizes)
     
     setTimeout(() => {
       isSpinning.value = false
@@ -626,7 +626,12 @@ const handleBatchSpin = async (count: number) => {
         showJackpot(userStore.user?.username || '', firstJackpot.prize_name)
       }
       
-      showBatchResult.value = true
+      if (duplicateCheck.hasDuplicate) {
+        duplicatePrizeName.value = duplicateCheck.duplicateName
+        showMysteryPrize.value = true
+      } else {
+        showBatchResult.value = true
+      }
     }, 3500)
   } else if (lotteryType.value?.type_code === 'slot') {
     winningIndex.value = prizeIndex
@@ -643,7 +648,12 @@ const handleBatchSpin = async (count: number) => {
         showJackpot(userStore.user?.username || '', firstJackpot.prize_name)
       }
       
-      showBatchResult.value = true
+      if (duplicateCheck.hasDuplicate) {
+        duplicatePrizeName.value = duplicateCheck.duplicateName
+        showMysteryPrize.value = true
+      } else {
+        showBatchResult.value = true
+      }
     }, 4500)
   }
 }
