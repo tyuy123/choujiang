@@ -3,20 +3,16 @@ import uuid
 import random
 import string
 from datetime import datetime, timedelta
-from typing import Dict, Optional
-from captcha.image import ImageCaptcha
-from fastapi import HTTPException, status
+from typing import Dict
+from PIL import Image, ImageDraw, ImageFont
 
 
 class CaptchaService:
     def __init__(self):
         self.captcha_store: Dict[str, Dict] = {}
-        self.image_captcha = ImageCaptcha(
-            width=160,
-            height=60,
-            fonts=None,
-            font_sizes=[40, 45, 50]
-        )
+        self.width = 160
+        self.height = 60
+        self.font_size = 40
     
     def generate_captcha_code(self, length: int = 4) -> str:
         return ''.join(random.choices(string.ascii_uppercase + string.digits, k=length))
@@ -33,8 +29,62 @@ class CaptchaService:
         
         return captcha_id, captcha_code
     
+    def get_random_color(self, start: int = 0, end: int = 255) -> tuple:
+        return (
+            random.randint(start, end),
+            random.randint(start, end),
+            random.randint(start, end)
+        )
+    
     def generate_captcha_image(self, code: str) -> bytes:
-        image = self.image_captcha.generate_image(code)
+        bg_color = self.get_random_color(200, 255)
+        image = Image.new('RGB', (self.width, self.height), bg_color)
+        draw = ImageDraw.Draw(image)
+        
+        try:
+            font = ImageFont.truetype("arial.ttf", self.font_size)
+        except:
+            try:
+                font = ImageFont.truetype("/Windows/Fonts/arial.ttf", self.font_size)
+            except:
+                font = ImageFont.load_default()
+        
+        for _ in range(5):
+            x1 = random.randint(0, self.width)
+            y1 = random.randint(0, self.height)
+            x2 = random.randint(0, self.width)
+            y2 = random.randint(0, self.height)
+            draw.line([(x1, y1), (x2, y2)], fill=self.get_random_color(100, 200), width=2)
+        
+        for _ in range(100):
+            x = random.randint(0, self.width)
+            y = random.randint(0, self.height)
+            draw.point((x, y), fill=self.get_random_color(50, 255))
+        
+        text_colors = [
+            (255, 0, 0), (0, 100, 255), (0, 150, 0), 
+            (150, 0, 150), (255, 100, 0), (0, 150, 150)
+        ]
+        
+        for i, char in enumerate(code):
+            x = 20 + i * 35 + random.randint(-5, 5)
+            y = 5 + random.randint(-5, 5)
+            color = random.choice(text_colors)
+            
+            draw.text(
+                (x, y),
+                char,
+                font=font,
+                fill=color
+            )
+        
+        for _ in range(3):
+            x1 = random.randint(0, self.width)
+            y1 = random.randint(0, self.height)
+            x2 = random.randint(0, self.width)
+            y2 = random.randint(0, self.height)
+            draw.line([(x1, y1), (x2, y2)], fill=self.get_random_color(50, 150), width=1)
+        
         buf = io.BytesIO()
         image.save(buf, format='PNG')
         buf.seek(0)

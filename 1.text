@@ -6,3 +6,9 @@ cd D:\qianshi\choujiang\backend
 
 # 启动后端（这次用 127.0.0.1 而不是 0.0.0.0，更安全）
 uvicorn app.main:app --reload --host 127.0.0.1 --port 8081
+
+
+后端服务的运行状态和端口占用情况
+netstat -ano | findstr :8081
+
+Stop-Process -Id 31320,36536,35020 -Force
