@@ -44,11 +44,13 @@ class UserBase(BaseModel):
 
 class UserCreate(UserBase):
     password: str = Field(..., min_length=6, max_length=100)
+    captcha: str = Field(..., min_length=4, max_length=4, description="图形验证码")
 
 class UserLogin(BaseModel):
     username: Optional[str] = None
     phone: Optional[str] = None
     password: str = Field(..., min_length=6)
+    captcha: str = Field(..., min_length=4, max_length=4, description="图形验证码")
 
 class UserResponse(UserBase):
     id: int

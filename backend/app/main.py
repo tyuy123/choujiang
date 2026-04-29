@@ -8,6 +8,8 @@ from app.auth import get_password_hash
 from app.config import settings
 from app.routers import auth, users, prizes, lottery, system, lottery_types
 from app.routers.system import init_default_configs
+import secrets
+from starlette_session import SessionMiddleware
 
 Base.metadata.create_all(bind=engine)
 
@@ -23,6 +25,15 @@ app.add_middleware(
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
+)
+
+app.add_middleware(
+    SessionMiddleware,
+    secret_key=secrets.token_urlsafe(32),
+    session_cookie="session",
+    max_age=3600,  # 1小时
+    same_site="lax",
+    https_only=False
 )
 
 app.include_router(auth.router, prefix="/api")

@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, status, Request, Response
 from sqlalchemy.orm import Session
 from datetime import timedelta
 from app.database import get_db
@@ -6,11 +6,86 @@ from app.models import User
 from app.schemas import UserCreate, UserLogin, UserResponse, Token
 from app.auth import verify_password, get_password_hash, create_access_token, get_current_user
 from app.config import settings
+import random
+import string
+from PIL import Image, ImageDraw, ImageFont
+import io
+from starlette.responses import StreamingResponse
 
 router = APIRouter(prefix="/auth", tags=["认证"])
 
+# 生成随机验证码
+def generate_captcha():
+    # 生成4位随机验证码
+    characters = string.ascii_uppercase + string.digits
+    captcha_text = ''.join(random.choice(characters) for _ in range(4))
+    
+    # 创建图片
+    width, height = 120, 40
+    image = Image.new('RGB', (width, height), (255, 255, 255))
+    draw = ImageDraw.Draw(image)
+    
+    # 设置字体
+    try:
+        font = ImageFont.truetype("arial.ttf", 24)
+    except:
+        font = ImageFont.load_default()
+    
+    # 绘制验证码
+    for i, char in enumerate(captcha_text):
+        x = 10 + i * 25
+        y = random.randint(5, 10)
+        draw.text((x, y), char, font=font, fill=(random.randint(0, 100), random.randint(0, 100), random.randint(0, 100)))
+    
+    # 添加干扰线
+    for _ in range(5):
+        start = (random.randint(0, width), random.randint(0, height))
+        end = (random.randint(0, width), random.randint(0, height))
+        draw.line([start, end], fill=(random.randint(100, 200), random.randint(100, 200), random.randint(100, 200)), width=1)
+    
+    # 添加干扰点
+    for _ in range(50):
+        x = random.randint(0, width)
+        y = random.randint(0, height)
+        draw.point((x, y), fill=(random.randint(100, 200), random.randint(100, 200), random.randint(100, 200)))
+    
+    return captcha_text, image
+
+@router.get("/captcha")
+def get_captcha(request: Request):
+    captcha_text, image = generate_captcha()
+    
+    # 保存验证码到会话
+    if "session" not in request.scope:
+        request.scope["session"] = {}
+    request.scope["session"]["captcha"] = captcha_text.upper()
+    
+    # 将图片转换为字节流
+    buffer = io.BytesIO()
+    image.save(buffer, format="PNG")
+    buffer.seek(0)
+    
+    return StreamingResponse(buffer, media_type="image/png")
+
+def verify_captcha(request: Request, captcha: str) -> bool:
+    if "session" not in request.scope:
+        return False
+    
+    stored_captcha = request.scope["session"].get("captcha")
+    if not stored_captcha:
+        return False
+    
+    return stored_captcha == captcha.upper()
+
 @router.post("/register", response_model=UserResponse, status_code=status.HTTP_201_CREATED)
-def register(user_data: UserCreate, db: Session = Depends(get_db)):
+def register(user_data: UserCreate, request: Request, db: Session = Depends(get_db)):
+    # 验证验证码
+    if not verify_captcha(request, user_data.captcha):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="验证码错误"
+        )
+    
     existing_user = db.query(User).filter(
         (User.username == user_data.username) | (User.phone == user_data.phone)
     ).first()
@@ -43,7 +118,14 @@ def register(user_data: UserCreate, db: Session = Depends(get_db)):
     return new_user
 
 @router.post("/login", response_model=Token)
-def login(login_data: UserLogin, db: Session = Depends(get_db)):
+def login(login_data: UserLogin, request: Request, db: Session = Depends(get_db)):
+    # 验证验证码
+    if not verify_captcha(request, login_data.captcha):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="验证码错误"
+        )
+    
     user = None
     
     if login_data.username:

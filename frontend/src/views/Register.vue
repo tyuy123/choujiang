@@ -62,6 +62,30 @@
           <p v-if="passwordError" class="field-error">{{ passwordError }}</p>
         </div>
         
+        <div class="form-group">
+          <label class="form-label" for="captcha">验证码</label>
+          <div class="captcha-container">
+            <input 
+              id="captcha"
+              v-model="formData.captcha"
+              type="text"
+              class="form-input captcha-input"
+              placeholder="请输入验证码"
+              maxlength="4"
+              required
+            />
+            <div class="captcha-image">
+              <img 
+                :src="captchaUrl" 
+                @click="refreshCaptcha"
+                class="captcha-img"
+                alt="验证码"
+              />
+              <span class="refresh-text" @click="refreshCaptcha">刷新</span>
+            </div>
+          </div>
+        </div>
+        
         <div v-if="error" class="error-message">
           {{ error }}
         </div>
@@ -93,7 +117,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed } from 'vue'
+import { ref, computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { useUserStore } from '../stores/userStore'
 
@@ -104,12 +128,14 @@ const formData = ref({
   username: '',
   phone: '',
   password: '',
-  confirmPassword: ''
+  confirmPassword: '',
+  captcha: ''
 })
 
 const phoneError = ref('')
 const passwordError = ref('')
 const successMessage = ref('')
+const captchaUrl = ref('')
 
 const isLoading = computed(() => userStore.isLoading)
 const error = computed(() => userStore.error)
@@ -126,6 +152,11 @@ const getStarStyle = (i: number) => {
     width: `${size}px`,
     height: `${size}px`
   }
+}
+
+const refreshCaptcha = () => {
+  const timestamp = new Date().getTime()
+  captchaUrl.value = `/api/auth/captcha?${timestamp}`
 }
 
 const validatePhone = () => {
@@ -168,7 +199,8 @@ const handleRegister = async () => {
   const registerData = {
     username: formData.value.username,
     phone: formData.value.phone,
-    password: formData.value.password
+    password: formData.value.password,
+    captcha: formData.value.captcha
   }
   
   const success = await userStore.register(registerData)
@@ -178,8 +210,15 @@ const handleRegister = async () => {
     setTimeout(() => {
       router.push('/login')
     }, 2000)
+  } else {
+    // 注册失败时刷新验证码
+    refreshCaptcha()
   }
 }
+
+onMounted(() => {
+  refreshCaptcha()
+})
 </script>
 
 <style scoped>
@@ -399,5 +438,62 @@ const handleRegister = async () => {
   .auth-header h1 {
     font-size: 1.5rem;
   }
+  
+  .captcha-container {
+    flex-direction: column;
+    gap: 10px;
+  }
+  
+  .captcha-input {
+    flex: 1;
+  }
+  
+  .captcha-image {
+    align-self: flex-start;
+  }
+}
+
+.captcha-container {
+  display: flex;
+  align-items: center;
+  gap: 15px;
+}
+
+.captcha-input {
+  flex: 1;
+}
+
+.captcha-image {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  cursor: pointer;
+}
+
+.captcha-img {
+  width: 120px;
+  height: 40px;
+  border-radius: 10px;
+  object-fit: cover;
+  border: 2px solid rgba(255, 255, 255, 0.1);
+  transition: all 0.3s ease;
+}
+
+.captcha-img:hover {
+  border-color: rgba(255, 215, 0, 0.5);
+  box-shadow: 0 0 15px rgba(255, 215, 0, 0.2);
+}
+
+.refresh-text {
+  color: #ffd700;
+  font-size: 0.9rem;
+  font-weight: 500;
+  white-space: nowrap;
+  transition: color 0.3s ease;
+}
+
+.refresh-text:hover {
+  color: #ff8c00;
+  text-decoration: underline;
 }
 </style>

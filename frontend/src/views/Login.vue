@@ -69,6 +69,30 @@
           />
         </div>
         
+        <div class="form-group">
+          <label class="form-label" for="captcha">验证码</label>
+          <div class="captcha-container">
+            <input 
+              id="captcha"
+              v-model="credentials.captcha"
+              type="text"
+              class="form-input captcha-input"
+              placeholder="请输入验证码"
+              maxlength="4"
+              required
+            />
+            <div class="captcha-image">
+              <img 
+                :src="captchaUrl" 
+                @click="refreshCaptcha"
+                class="captcha-img"
+                alt="验证码"
+              />
+              <span class="refresh-text" @click="refreshCaptcha">刷新</span>
+            </div>
+          </div>
+        </div>
+        
         <div v-if="error" class="error-message">
           {{ error }}
         </div>
@@ -96,7 +120,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed } from 'vue'
+import { ref, computed, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useUserStore } from '../stores/userStore'
 
@@ -108,8 +132,11 @@ const loginType = ref<'username' | 'phone'>('username')
 const credentials = ref({
   username: '',
   phone: '',
-  password: ''
+  password: '',
+  captcha: ''
 })
+
+const captchaUrl = ref('')
 
 const isLoading = computed(() => userStore.isLoading)
 const error = computed(() => userStore.error)
@@ -128,9 +155,15 @@ const getStarStyle = (i: number) => {
   }
 }
 
+const refreshCaptcha = () => {
+  const timestamp = new Date().getTime()
+  captchaUrl.value = `/api/auth/captcha?${timestamp}`
+}
+
 const handleLogin = async () => {
   const loginData = {
-    password: credentials.value.password
+    password: credentials.value.password,
+    captcha: credentials.value.captcha
   }
   
   if (loginType.value === 'username') {
@@ -144,8 +177,15 @@ const handleLogin = async () => {
   if (success) {
     const redirect = route.query.redirect as string || '/lottery'
     router.push(redirect)
+  } else {
+    // 登录失败时刷新验证码
+    refreshCaptcha()
   }
 }
+
+onMounted(() => {
+  refreshCaptcha()
+})
 </script>
 
 <style scoped>
@@ -361,5 +401,62 @@ const handleLogin = async () => {
   .auth-header h1 {
     font-size: 1.5rem;
   }
+  
+  .captcha-container {
+    flex-direction: column;
+    gap: 10px;
+  }
+  
+  .captcha-input {
+    flex: 1;
+  }
+  
+  .captcha-image {
+    align-self: flex-start;
+  }
+}
+
+.captcha-container {
+  display: flex;
+  align-items: center;
+  gap: 15px;
+}
+
+.captcha-input {
+  flex: 1;
+}
+
+.captcha-image {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  cursor: pointer;
+}
+
+.captcha-img {
+  width: 120px;
+  height: 40px;
+  border-radius: 10px;
+  object-fit: cover;
+  border: 2px solid rgba(255, 255, 255, 0.1);
+  transition: all 0.3s ease;
+}
+
+.captcha-img:hover {
+  border-color: rgba(255, 215, 0, 0.5);
+  box-shadow: 0 0 15px rgba(255, 215, 0, 0.2);
+}
+
+.refresh-text {
+  color: #ffd700;
+  font-size: 0.9rem;
+  font-weight: 500;
+  white-space: nowrap;
+  transition: color 0.3s ease;
+}
+
+.refresh-text:hover {
+  color: #ff8c00;
+  text-decoration: underline;
 }
 </style>
