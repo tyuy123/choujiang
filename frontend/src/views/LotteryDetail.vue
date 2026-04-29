@@ -115,6 +115,7 @@
           <template v-else-if="lotteryType.type_code === 'card'">
             <div class="card-wrapper">
               <LotteryCard 
+                ref="cardRef"
                 :prizes="prizes"
                 :is-spinning="isSpinning"
                 :winning-index="winningIndex"
@@ -262,6 +263,8 @@ const isSpinning = ref(false)
 const rotation = ref(0)
 const winningIndex = ref(-1)
 const currentSpinCount = ref(1)
+
+const cardRef = ref<InstanceType<typeof LotteryCard> | null>(null)
 
 const showSingleResult = ref(false)
 const showBatchResult = ref(false)
@@ -574,6 +577,12 @@ const closeSingleResult = () => {
   showSingleResult.value = false
   lastWonIndex.value = -1
   diamondsEarned.value = 0
+  resultPrize.value = null
+  winningIndex.value = -1
+  
+  if (lotteryType.value?.type_code === 'card') {
+    cardRef.value?.resetCards()
+  }
 }
 
 const handleLogout = () => {
