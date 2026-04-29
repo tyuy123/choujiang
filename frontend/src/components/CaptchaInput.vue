@@ -117,7 +117,7 @@ defineExpose({
 }
 
 .captcha-image {
-  width: 130px;
+  width: 160px;
   height: 50px;
   border: 2px solid rgba(255, 215, 0, 0.3);
   border-radius: 10px;
@@ -138,7 +138,7 @@ defineExpose({
 .captcha-image img {
   width: 100%;
   height: 100%;
-  object-fit: cover;
+  object-fit: contain;
 }
 
 .captcha-loading {

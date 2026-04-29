@@ -11,8 +11,8 @@ class CaptchaService:
     def __init__(self):
         self.captcha_store: Dict[str, Dict] = {}
         self.width = 160
-        self.height = 60
-        self.font_size = 40
+        self.height = 50
+        self.font_size = 32
     
     def generate_captcha_code(self, length: int = 4) -> str:
         return ''.join(random.choices(string.ascii_uppercase + string.digits, k=length))
@@ -37,7 +37,7 @@ class CaptchaService:
         )
     
     def generate_captcha_image(self, code: str) -> bytes:
-        bg_color = self.get_random_color(200, 255)
+        bg_color = self.get_random_color(230, 255)
         image = Image.new('RGB', (self.width, self.height), bg_color)
         draw = ImageDraw.Draw(image)
         
@@ -49,26 +49,32 @@ class CaptchaService:
             except:
                 font = ImageFont.load_default()
         
-        for _ in range(5):
+        for _ in range(3):
             x1 = random.randint(0, self.width)
             y1 = random.randint(0, self.height)
             x2 = random.randint(0, self.width)
             y2 = random.randint(0, self.height)
-            draw.line([(x1, y1), (x2, y2)], fill=self.get_random_color(100, 200), width=2)
+            draw.line([(x1, y1), (x2, y2)], fill=self.get_random_color(150, 200), width=1)
         
-        for _ in range(100):
+        for _ in range(50):
             x = random.randint(0, self.width)
             y = random.randint(0, self.height)
-            draw.point((x, y), fill=self.get_random_color(50, 255))
+            draw.point((x, y), fill=self.get_random_color(100, 200))
         
         text_colors = [
-            (255, 0, 0), (0, 100, 255), (0, 150, 0), 
-            (150, 0, 150), (255, 100, 0), (0, 150, 150)
+            (220, 0, 0), (0, 100, 220), (0, 150, 0), 
+            (150, 0, 150), (220, 100, 0), (0, 130, 130)
         ]
         
+        char_width = self.width // 4
+        
         for i, char in enumerate(code):
-            x = 20 + i * 35 + random.randint(-5, 5)
-            y = 5 + random.randint(-5, 5)
+            left, top, right, bottom = font.getbbox(char)
+            char_w = right - left
+            char_h = bottom - top
+            
+            x = i * char_width + (char_width - char_w) // 2 + random.randint(-3, 3)
+            y = (self.height - char_h) // 2 - top + random.randint(-3, 3)
             color = random.choice(text_colors)
             
             draw.text(
@@ -78,12 +84,12 @@ class CaptchaService:
                 fill=color
             )
         
-        for _ in range(3):
+        for _ in range(2):
             x1 = random.randint(0, self.width)
             y1 = random.randint(0, self.height)
             x2 = random.randint(0, self.width)
             y2 = random.randint(0, self.height)
-            draw.line([(x1, y1), (x2, y2)], fill=self.get_random_color(50, 150), width=1)
+            draw.line([(x1, y1), (x2, y2)], fill=self.get_random_color(80, 150), width=1)
         
         buf = io.BytesIO()
         image.save(buf, format='PNG')
