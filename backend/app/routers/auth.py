@@ -1,0 +1,119 @@
+from fastapi import APIRouter, Depends, HTTPException, status, Query
+from fastapi.responses import StreamingResponse
+from sqlalchemy.orm import Session
+from datetime import timedelta
+import io
+from app.database import get_db
+from app.models import User
+from app.schemas import UserCreate, UserLogin, UserResponse, Token
+from app.auth import verify_password, get_password_hash, create_access_token, get_current_user
+from app.config import settings
+from app.captcha_service import captcha_service
+
+router = APIRouter(prefix="/auth", tags=["认证"])
+
+@router.get("/captcha", summary="获取图形验证码")
+def get_captcha():
+    captcha_id, captcha_code = captcha_service.create_captcha()
+    image_bytes = captcha_service.generate_captcha_image(captcha_code)
+    
+    return StreamingResponse(
+        io.BytesIO(image_bytes),
+        media_type="image/png",
+        headers={
+            "X-Captcha-Id": captcha_id,
+            "Access-Control-Expose-Headers": "X-Captcha-Id"
+        }
+    )
+
+@router.post("/register", response_model=UserResponse, status_code=status.HTTP_201_CREATED)
+def register(user_data: UserCreate, db: Session = Depends(get_db)):
+    if not captcha_service.verify_captcha(user_data.captcha_id, user_data.captcha_code):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="验证码错误或已过期"
+        )
+    
+    existing_user = db.query(User).filter(
+        (User.username == user_data.username) | (User.phone == user_data.phone)
+    ).first()
+    
+    if existing_user:
+        if existing_user.username == user_data.username:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="用户名已存在"
+            )
+        else:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="手机号已被注册"
+            )
+    
+    new_user = User(
+        username=user_data.username,
+        phone=user_data.phone,
+        password_hash=get_password_hash(user_data.password),
+        diamonds=10000,
+        is_active=True,
+        is_admin=False
+    )
+    
+    db.add(new_user)
+    db.commit()
+    db.refresh(new_user)
+    
+    return new_user
+
+@router.post("/login", response_model=Token)
+def login(login_data: UserLogin, db: Session = Depends(get_db)):
+    if not captcha_service.verify_captcha(login_data.captcha_id, login_data.captcha_code):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="验证码错误或已过期"
+        )
+    
+    user = None
+    
+    if login_data.username:
+        user = db.query(User).filter(User.username == login_data.username).first()
+    elif login_data.phone:
+        user = db.query(User).filter(User.phone == login_data.phone).first()
+    
+    if not user:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="用户名或密码错误"
+        )
+    
+    if not verify_password(login_data.password, user.password_hash):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="用户名或密码错误"
+        )
+    
+    if not user.is_active:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="用户已被禁用"
+        )
+    
+    access_token_expires = timedelta(minutes=settings.ACCESS_TOKEN_EXPIRE_MINUTES)
+    access_token = create_access_token(
+        data={
+            "user_id": user.id,
+            "username": user.username,
+            "is_admin": user.is_admin
+        },
+        expires_delta=access_token_expires
+    )
+    
+    return Token(
+        access_token=access_token,
+        token_type="bearer",
+        user=UserResponse.from_orm(user)
+    )
+
+@router.get("/me", response_model=UserResponse)
+def get_current_user_info(current_user: User = Depends(get_current_user)):
+    return current_user
