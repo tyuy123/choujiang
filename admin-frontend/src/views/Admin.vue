@@ -46,6 +46,15 @@
         <span class="menu-icon">⚙️</span>
         <span>系统配置</span>
       </div>
+      <div 
+        v-if="userStore.isSuperAdmin" 
+        class="menu-item" 
+        :class="{ active: activeTab === 'admin-users' }" 
+        @click="activeTab = 'admin-users'"
+      >
+        <span class="menu-icon">👑</span>
+        <span>管理员管理</span>
+      </div>
       <div class="menu-item" :class="{ active: activeTab === 'grant-jackpot' }" @click="activeTab = 'grant-jackpot'">
         <span class="menu-icon">🎊</span>
         <span>设置大奖</span>
@@ -846,6 +855,124 @@
         </div>
       </div>
       
+      <div v-if="activeTab === 'admin-users'" class="tab-content">
+        <h2 class="tab-title">👑 管理员管理</h2>
+        <p class="tab-subtitle">超级管理员可以管理其他管理员账号</p>
+        
+        <div class="admin-info-card">
+          <div class="info-row">
+            <span class="info-label">当前登录：</span>
+            <span class="info-value">{{ userStore.user?.username }}</span>
+          </div>
+          <div class="info-row">
+            <span class="info-label">角色：</span>
+            <span class="info-value super-admin">超级管理员</span>
+          </div>
+        </div>
+        
+        <h3 class="section-title">📋 管理员列表</h3>
+        
+        <div class="table-container">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>用户ID</th>
+                <th>用户名</th>
+                <th>手机号</th>
+                <th>钻石</th>
+                <th>角色</th>
+                <th>状态</th>
+                <th>操作</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr v-for="user in allAdminUsers" :key="user.id">
+                <td>{{ user.id }}</td>
+                <td>{{ user.username }}</td>
+                <td>{{ user.phone }}</td>
+                <td>💎 {{ user.diamonds.toLocaleString() }}</td>
+                <td>
+                  <span class="role-badge" :class="user.is_super_admin ? 'super' : 'normal'">
+                    {{ user.is_super_admin ? '超级管理员' : '管理员' }}
+                  </span>
+                </td>
+                <td>
+                  <span class="status-badge" :class="user.is_active ? 'active' : 'inactive'">
+                    {{ user.is_active ? '正常' : '禁用' }}
+                  </span>
+                </td>
+                <td>
+                  <template v-if="user.is_super_admin">
+                    <span class="text-muted">不可操作</span>
+                  </template>
+                  <template v-else>
+                    <button 
+                      class="action-btn revoke" 
+                      @click="revokeAdmin(user)"
+                    >
+                      取消管理员
+                    </button>
+                  </template>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        
+        <div v-if="allAdminUsers.length === 0" class="empty-state">
+          暂无其他管理员
+        </div>
+        
+        <h3 class="section-title">➕ 添加管理员</h3>
+        <p class="form-hint">搜索用户并设置为管理员</p>
+        
+        <div class="admin-form">
+          <div class="form-group">
+            <label class="form-label">搜索用户</label>
+            <div class="user-select-wrapper">
+              <input 
+                v-model="newAdminSearch" 
+                type="text" 
+                class="search-input" 
+                placeholder="输入用户名或手机号搜索..."
+                @input="searchUsersForAdmin"
+              />
+              <div v-if="newAdminOptions.length > 0" class="user-dropdown">
+                <div 
+                  v-for="user in newAdminOptions" 
+                  :key="user.id"
+                  class="user-option"
+                  @click="selectNewAdmin(user)"
+                >
+                  <span class="user-name">{{ user.username }}</span>
+                  <span class="user-phone">{{ user.phone }}</span>
+                  <span class="user-admin" :class="user.is_admin ? 'yes' : 'no'">
+                    {{ user.is_admin ? '已是管理员' : '普通用户' }}
+                  </span>
+                </div>
+              </div>
+            </div>
+            <div v-if="selectedNewAdmin" class="selected-user">
+              <span class="user-avatar">{{ selectedNewAdmin.username?.charAt(0)?.toUpperCase() }}</span>
+              <div class="user-info">
+                <span class="user-name">{{ selectedNewAdmin.username }}</span>
+                <span class="user-phone">{{ selectedNewAdmin.phone }}</span>
+              </div>
+              <button @click="clearSelectedAdmin" class="clear-btn">✕</button>
+            </div>
+          </div>
+          
+          <button 
+            @click="setAdmin" 
+            :disabled="!selectedNewAdmin || selectedNewAdmin.is_admin"
+            class="grant-admin-btn"
+          >
+            <span v-if="selectedNewAdmin?.is_admin">该用户已是管理员</span>
+            <span v-else>🎖️ 设为管理员</span>
+          </button>
+        </div>
+      </div>
+      
       <div v-if="activeTab === 'grant-jackpot'" class="tab-content">
         <h2 class="tab-title">🎊 设置大奖</h2>
         <p class="tab-subtitle">为指定用户手动设置大奖，无需消耗钻石</p>
@@ -1129,7 +1256,7 @@ import api from '../api'
 const router = useRouter()
 const userStore = useUserStore()
 
-const activeTab = ref<'stats' | 'users' | 'prizes' | 'records' | 'recharge' | 'lottery-types' | 'configs' | 'grant-jackpot'>('stats')
+const activeTab = ref<'stats' | 'users' | 'prizes' | 'records' | 'recharge' | 'lottery-types' | 'configs' | 'grant-jackpot' | 'admin-users'>('stats')
 
 const stats = ref<LotteryStats>({
   total_spins: 0,
@@ -1190,6 +1317,15 @@ const selectedGrantUser = ref<User | null>(null)
 const selectedGrantPrizeId = ref(0)
 const selectedGrantLotteryTypeId = ref(0)
 const isGranting = ref(false)
+
+const newAdminSearch = ref('')
+const newAdminOptions = ref<User[]>([])
+const selectedNewAdmin = ref<User | null>(null)
+let adminSearchDebounceTimer: ReturnType<typeof setTimeout> | null = null
+
+const allAdminUsers = computed(() => {
+  return users.value.filter(u => u.is_admin)
+})
 
 const selectedGrantPrize = computed(() => {
   return prizes.value.find(p => p.id === selectedGrantPrizeId.value) || null
@@ -1649,6 +1785,87 @@ const getConfigDisplay = (config: SystemConfig) => {
   return config.config_value
 }
 
+const searchUsersForAdmin = () => {
+  if (adminSearchDebounceTimer) {
+    clearTimeout(adminSearchDebounceTimer)
+  }
+  
+  adminSearchDebounceTimer = setTimeout(async () => {
+    if (!newAdminSearch.value || newAdminSearch.value.length < 1) {
+      newAdminOptions.value = []
+      return
+    }
+    
+    try {
+      const params: any = {
+        page: 1,
+        page_size: 10,
+        search: newAdminSearch.value
+      }
+      
+      const response = await api.get<PaginatedResponse<User>>('/users/', { params })
+      newAdminOptions.value = response.data.data
+    } catch (err) {
+      console.error('Failed to search users:', err)
+    }
+  }, 300)
+}
+
+const selectNewAdmin = (user: User) => {
+  selectedNewAdmin.value = user
+  newAdminSearch.value = ''
+  newAdminOptions.value = []
+}
+
+const clearSelectedAdmin = () => {
+  selectedNewAdmin.value = null
+  newAdminSearch.value = ''
+  newAdminOptions.value = []
+}
+
+const setAdmin = async () => {
+  if (!selectedNewAdmin.value) return
+  
+  if (selectedNewAdmin.value.is_admin) {
+    alert('该用户已是管理员')
+    return
+  }
+  
+  try {
+    await api.put(`/users/${selectedNewAdmin.value.id}`, {
+      is_admin: true
+    })
+    
+    alert(`已成功将用户 ${selectedNewAdmin.value.username} 设为管理员`)
+    clearSelectedAdmin()
+    fetchUsers()
+  } catch (err: any) {
+    alert(err.response?.data?.detail || '设置失败')
+  }
+}
+
+const revokeAdmin = async (user: User) => {
+  if (user.is_super_admin) {
+    alert('超级管理员不能被取消')
+    return
+  }
+  
+  if (!confirm(`确定要取消用户 ${user.username} 的管理员权限吗？`)) {
+    return
+  }
+  
+  try {
+    await api.put(`/users/${user.id}`, {
+      is_admin: false
+    })
+    
+    alert(`已成功取消用户 ${user.username} 的管理员权限`)
+    fetchUsers()
+  } catch (err: any) {
+    alert(err.response?.data?.detail || '取消失败')
+  }
+}
+
 const fetchRechargeOverview = async () => {
   try {
     const params: any = {}
@@ -1840,6 +2057,9 @@ watch(activeTab, (newTab) => {
   if (newTab === 'configs') fetchConfigs()
   if (newTab === 'recharge') {
     fetchRechargeData()
+  }
+  if (newTab === 'admin-users') {
+    fetchUsers()
   }
   if (newTab === 'grant-jackpot') {
     if (prizes.value.length === 0) fetchPrizes()
@@ -3166,6 +3386,134 @@ onMounted(() => {
 
 .action-btn.view:hover {
   background: rgba(102, 126, 234, 0.2);
+}
+
+.action-btn.revoke {
+  background: rgba(255, 59, 48, 0.1);
+  color: #ff3b30;
+}
+
+.action-btn.revoke:hover {
+  background: rgba(255, 59, 48, 0.2);
+}
+
+.text-muted {
+  color: #666;
+  font-size: 0.85rem;
+}
+
+.admin-info-card {
+  background: rgba(255, 255, 255, 0.02);
+  border: 1px solid rgba(255, 255, 255, 0.05);
+  border-radius: 12px;
+  padding: 20px;
+  margin-bottom: 25px;
+}
+
+.info-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.info-row:last-child {
+  margin-bottom: 0;
+}
+
+.info-label {
+  color: #a0a0a0;
+  font-size: 0.9rem;
+  min-width: 80px;
+}
+
+.info-value {
+  color: #fff;
+  font-weight: 500;
+}
+
+.info-value.super-admin {
+  color: #ffd700;
+  font-weight: 600;
+}
+
+.section-title {
+  color: #ffd700;
+  font-size: 1.1rem;
+  margin: 0 0 15px 0;
+}
+
+.form-hint {
+  color: #666;
+  font-size: 0.85rem;
+  margin: -10px 0 15px 0;
+}
+
+.admin-form {
+  background: rgba(255, 255, 255, 0.02);
+  border: 1px solid rgba(255, 255, 255, 0.05);
+  border-radius: 12px;
+  padding: 20px;
+}
+
+.grant-admin-btn {
+  width: 100%;
+  padding: 14px;
+  background: linear-gradient(135deg, #ffd700 0%, #ff8c00 100%);
+  border: none;
+  border-radius: 10px;
+  color: #1a1a2e;
+  font-size: 1rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.3s ease;
+  margin-top: 10px;
+}
+
+.grant-admin-btn:hover:not(:disabled) {
+  transform: translateY(-2px);
+  box-shadow: 0 8px 25px rgba(255, 215, 0, 0.3);
+}
+
+.grant-admin-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.role-badge {
+  display: inline-block;
+  padding: 4px 12px;
+  border-radius: 20px;
+  font-size: 0.8rem;
+  font-weight: 500;
+}
+
+.role-badge.super {
+  background: rgba(255, 215, 0, 0.2);
+  color: #ffd700;
+  border: 1px solid rgba(255, 215, 0, 0.3);
+}
+
+.role-badge.normal {
+  background: rgba(102, 126, 234, 0.2);
+  color: #667eea;
+  border: 1px solid rgba(102, 126, 234, 0.3);
+}
+
+.user-admin {
+  font-size: 0.75rem;
+  padding: 2px 8px;
+  border-radius: 10px;
+}
+
+.user-admin.yes {
+  background: rgba(255, 215, 0, 0.2);
+  color: #ffd700;
+}
+
+.user-admin.no {
+  background: rgba(100, 100, 100, 0.2);
+  color: #888;
 }
 
 @media (max-width: 768px) {

@@ -59,6 +59,7 @@ class UserResponse(UserBase):
     diamonds: int
     is_active: bool
     is_admin: bool
+    is_super_admin: bool = False
     avatar: Optional[str] = None
     nickname: Optional[str] = None
     created_at: datetime
@@ -283,6 +284,7 @@ class TokenData(BaseModel):
     user_id: Optional[int] = None
     username: Optional[str] = None
     is_admin: bool = False
+    is_super_admin: bool = False
 
 class PaginatedResponse(BaseModel):
     total: int

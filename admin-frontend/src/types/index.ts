@@ -5,6 +5,7 @@ export interface User {
   diamonds: number
   is_active: boolean
   is_admin: boolean
+  is_super_admin: boolean
   created_at: string
   updated_at: string
 }

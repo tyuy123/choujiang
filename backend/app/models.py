@@ -41,6 +41,7 @@ class User(Base):
     diamonds = Column(Integer, default=10000)
     is_active = Column(Boolean, default=True)
     is_admin = Column(Boolean, default=False)
+    is_super_admin = Column(Boolean, default=False)
     avatar = Column(String(255), nullable=True)
     nickname = Column(String(50), nullable=True)
     created_at = Column(DateTime, default=datetime.utcnow)

@@ -103,7 +103,8 @@ def login(login_data: UserLogin, db: Session = Depends(get_db)):
         data={
             "user_id": user.id,
             "username": user.username,
-            "is_admin": user.is_admin
+            "is_admin": user.is_admin,
+            "is_super_admin": user.is_super_admin
         },
         expires_delta=access_token_expires
     )

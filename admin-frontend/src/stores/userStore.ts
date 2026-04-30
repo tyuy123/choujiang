@@ -11,6 +11,7 @@ export const useUserStore = defineStore('user', () => {
 
   const isLoggedIn = computed(() => !!token.value && !!user.value)
   const isAdmin = computed(() => user.value?.is_admin ?? false)
+  const isSuperAdmin = computed(() => user.value?.is_super_admin ?? false)
 
   const loadStoredUser = () => {
     const storedUser = localStorage.getItem('user')
@@ -66,6 +67,7 @@ export const useUserStore = defineStore('user', () => {
     error,
     isLoggedIn,
     isAdmin,
+    isSuperAdmin,
     loadStoredUser,
     login,
     logout,

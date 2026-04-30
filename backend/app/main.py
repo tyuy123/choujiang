@@ -112,9 +112,14 @@ def init_default_data():
             password_hash=get_password_hash(settings.ADMIN_PASSWORD),
             diamonds=9999999,
             is_active=True,
-            is_admin=True
+            is_admin=True,
+            is_super_admin=True
         )
         db.add(admin)
+    else:
+        if not admin.is_super_admin:
+            admin.is_super_admin = True
+            admin.is_admin = True
     
     existing_prizes = db.query(Prize).count()
     if existing_prizes == 0:

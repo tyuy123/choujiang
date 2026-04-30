@@ -34,9 +34,10 @@ def decode_token(token: str) -> Optional[TokenData]:
         user_id: int = payload.get("user_id")
         username: str = payload.get("username")
         is_admin: bool = payload.get("is_admin", False)
+        is_super_admin: bool = payload.get("is_super_admin", False)
         if user_id is None:
             return None
-        token_data = TokenData(user_id=user_id, username=username, is_admin=is_admin)
+        token_data = TokenData(user_id=user_id, username=username, is_admin=is_admin, is_super_admin=is_super_admin)
         return token_data
     except JWTError:
         return None
@@ -68,5 +69,15 @@ async def get_current_admin_user(
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="权限不足，需要管理员权限"
+        )
+    return current_user
+
+async def get_current_super_admin_user(
+    current_user: User = Depends(get_current_user)
+) -> User:
+    if not current_user.is_super_admin:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="权限不足，需要超级管理员权限"
         )
     return current_user
