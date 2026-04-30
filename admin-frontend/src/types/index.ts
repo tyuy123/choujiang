@@ -105,6 +105,7 @@ export interface Order {
   id: number
   order_no: string
   user_id: number
+  username?: string
   amount_yuan: number
   diamonds: number
   status: 'pending' | 'paid' | 'cancelled' | 'refunded'

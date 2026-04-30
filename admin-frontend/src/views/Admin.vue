@@ -497,12 +497,15 @@
                   <th>获得钻石</th>
                   <th>首次充值</th>
                   <th>最后充值</th>
+                  <th>操作</th>
                 </tr>
               </thead>
               <tbody>
-                <tr v-for="stat in rechargeUserStats" :key="stat.user_id">
+                <tr v-for="stat in rechargeUserStats" :key="stat.user_id" class="clickable-row">
                   <td>{{ stat.user_id }}</td>
-                  <td>{{ stat.username }}</td>
+                  <td>
+                    <span class="user-link" @click.stop="viewUserRechargeRecords(stat)">{{ stat.username }}</span>
+                  </td>
                   <td>{{ stat.phone }}</td>
                   <td>{{ stat.total_orders }}</td>
                   <td>
@@ -511,6 +514,9 @@
                   <td>💎 {{ stat.total_diamonds.toLocaleString() }}</td>
                   <td>{{ stat.first_order_at ? formatTime(stat.first_order_at) : '-' }}</td>
                   <td>{{ stat.last_order_at ? formatTime(stat.last_order_at) : '-' }}</td>
+                  <td>
+                    <button class="action-btn view" @click.stop="viewUserRechargeRecords(stat)">查看记录</button>
+                  </td>
                 </tr>
               </tbody>
             </table>
@@ -540,6 +546,12 @@
         </div>
         
         <div v-if="selectedRechargeTab === 'orders'" class="recharge-orders">
+          <div v-if="filteredUserId" class="filter-info">
+            <span class="filter-label">正在查看用户：</span>
+            <span class="filter-value">{{ filteredUserName }}</span>
+            <button class="clear-filter-btn" @click="clearFilteredUser">✕ 取消筛选</button>
+          </div>
+          
           <div class="search-bar">
             <select v-model="rechargeOrderStatus" class="filter-select" @change="fetchRechargeOrders">
               <option value="">全部状态</option>
@@ -555,6 +567,7 @@
                 <tr>
                   <th>订单号</th>
                   <th>用户ID</th>
+                  <th>用户名</th>
                   <th>金额</th>
                   <th>钻石</th>
                   <th>状态</th>
@@ -567,6 +580,7 @@
                 <tr v-for="order in rechargeOrders" :key="order.id">
                   <td><code class="order-no">{{ order.order_no }}</code></td>
                   <td>{{ order.user_id }}</td>
+                  <td>{{ order.username || '-' }}</td>
                   <td>
                     <span class="amount-positive">¥{{ order.amount_yuan.toLocaleString() }}</span>
                   </td>
@@ -1214,6 +1228,8 @@ const rechargeOrderPage = ref(1)
 const rechargeOrderPageSize = 10
 const rechargeOrderTotal = ref(0)
 const rechargeOrderStatus = ref<string>('')
+const filteredUserId = ref<number | null>(null)
+const filteredUserName = ref<string>('')
 
 const searchGrantUsers = () => {
   if (grantSearchDebounceTimer) {
@@ -1673,6 +1689,7 @@ const fetchRechargeOrders = async () => {
     if (rechargeOrderStatus.value) params.status = rechargeOrderStatus.value
     if (rechargeStartDate.value) params.start_date = rechargeStartDate.value
     if (rechargeEndDate.value) params.end_date = rechargeEndDate.value
+    if (filteredUserId.value) params.user_id = filteredUserId.value
     
     const response = await api.get<PaginatedResponse<Order>>('/system/orders', { params })
     rechargeOrders.value = response.data.data
@@ -1680,6 +1697,21 @@ const fetchRechargeOrders = async () => {
   } catch (err) {
     console.error('Failed to fetch recharge orders:', err)
   }
+}
+
+const viewUserRechargeRecords = (stat: UserRechargeStats) => {
+  filteredUserId.value = stat.user_id
+  filteredUserName.value = stat.username
+  rechargeOrderPage.value = 1
+  selectedRechargeTab.value = 'orders'
+  fetchRechargeOrders()
+}
+
+const clearFilteredUser = () => {
+  filteredUserId.value = null
+  filteredUserName.value = ''
+  rechargeOrderPage.value = 1
+  fetchRechargeOrders()
 }
 
 const fetchRechargeTrend = async () => {
@@ -3059,6 +3091,81 @@ onMounted(() => {
   color: #ffd700;
   font-size: 1.2rem;
   font-weight: 600;
+}
+
+.filter-info {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 15px;
+  padding: 12px 16px;
+  background: rgba(255, 215, 0, 0.1);
+  border: 1px solid rgba(255, 215, 0, 0.3);
+  border-radius: 10px;
+}
+
+.filter-label {
+  color: #a0a0a0;
+  font-size: 0.9rem;
+}
+
+.filter-value {
+  color: #ffd700;
+  font-weight: 600;
+}
+
+.clear-filter-btn {
+  margin-left: auto;
+  padding: 6px 12px;
+  background: rgba(255, 59, 48, 0.1);
+  border: 1px solid rgba(255, 59, 48, 0.3);
+  color: #ff3b30;
+  border-radius: 6px;
+  cursor: pointer;
+  font-size: 0.85rem;
+  transition: all 0.3s ease;
+}
+
+.clear-filter-btn:hover {
+  background: rgba(255, 59, 48, 0.2);
+}
+
+.clickable-row {
+  cursor: pointer;
+  transition: background 0.3s ease;
+}
+
+.clickable-row:hover {
+  background: rgba(255, 215, 0, 0.05);
+}
+
+.user-link {
+  color: #667eea;
+  cursor: pointer;
+  text-decoration: underline;
+  transition: color 0.3s ease;
+}
+
+.user-link:hover {
+  color: #ffd700;
+}
+
+.action-btn {
+  padding: 5px 12px;
+  border-radius: 6px;
+  cursor: pointer;
+  font-size: 0.8rem;
+  border: none;
+  transition: all 0.3s ease;
+}
+
+.action-btn.view {
+  background: rgba(102, 126, 234, 0.1);
+  color: #667eea;
+}
+
+.action-btn.view:hover {
+  background: rgba(102, 126, 234, 0.2);
 }
 
 @media (max-width: 768px) {

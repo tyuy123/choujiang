@@ -219,6 +219,7 @@ class OrderResponse(BaseModel):
     id: int
     order_no: str
     user_id: int
+    username: Optional[str] = None
     amount_yuan: int
     diamonds: int
     status: OrderStatus

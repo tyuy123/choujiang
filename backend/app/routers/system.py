@@ -128,6 +128,8 @@ def get_orders(
     page_size: int = Query(20, ge=1, le=100),
     user_id: Optional[int] = None,
     status: Optional[str] = None,
+    start_date: Optional[str] = None,
+    end_date: Optional[str] = None,
     current_user: User = Depends(get_current_admin_user),
     db: Session = Depends(get_db)
 ):
@@ -137,15 +139,31 @@ def get_orders(
         query = query.filter(Order.user_id == user_id)
     if status:
         query = query.filter(Order.status == status)
+    if start_date:
+        start = datetime.strptime(start_date, "%Y-%m-%d")
+        query = query.filter(Order.created_at >= start)
+    if end_date:
+        end = datetime.strptime(end_date, "%Y-%m-%d") + timedelta(days=1)
+        query = query.filter(Order.created_at < end)
     
     total = query.count()
     orders = query.order_by(desc(Order.created_at)).offset((page - 1) * page_size).limit(page_size).all()
+    
+    user_ids = [order.user_id for order in orders]
+    users = db.query(User).filter(User.id.in_(user_ids)).all()
+    user_map = {u.id: u.username for u in users}
+    
+    results = []
+    for order in orders:
+        order_data = OrderResponse.from_orm(order)
+        order_data.username = user_map.get(order.user_id)
+        results.append(order_data)
     
     return PaginatedResponse(
         total=total,
         page=page,
         page_size=page_size,
-        data=[OrderResponse.from_orm(order) for order in orders]
+        data=results
     )
 
 @router.get("/orders/stats", response_model=OrderStats)
