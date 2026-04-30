@@ -315,6 +315,25 @@ class UserStats(BaseModel):
     admin_users: int
     total_diamonds: int
 
+class UserRechargeStats(BaseModel):
+    user_id: int
+    username: str
+    phone: str
+    total_orders: int
+    total_amount: int
+    total_diamonds: int
+    first_order_at: Optional[datetime] = None
+    last_order_at: Optional[datetime] = None
+
+class RechargeOverview(BaseModel):
+    total_orders: int
+    total_paid_orders: int
+    total_amount: int
+    total_diamonds: int
+    total_users: int
+    avg_amount_per_user: float
+    avg_amount_per_order: float
+
 class BatchOperationResult(BaseModel):
     success: bool
     total: int

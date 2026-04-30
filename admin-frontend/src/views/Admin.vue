@@ -34,6 +34,10 @@
         <span class="menu-icon">📋</span>
         <span>抽奖记录</span>
       </div>
+      <div class="menu-item" :class="{ active: activeTab === 'recharge' }" @click="activeTab = 'recharge'">
+        <span class="menu-icon">💳</span>
+        <span>充值管理</span>
+      </div>
       <div class="menu-item" :class="{ active: activeTab === 'lottery-types' }" @click="activeTab = 'lottery-types'">
         <span class="menu-icon">🎰</span>
         <span>抽奖类型</span>
@@ -369,6 +373,303 @@
           >
             下一页
           </button>
+        </div>
+      </div>
+      
+      <div v-if="activeTab === 'recharge'" class="tab-content">
+        <h2 class="tab-title">💳 充值管理</h2>
+        
+        <div class="search-bar">
+          <input 
+            v-model="rechargeStartDate" 
+            type="date" 
+            class="search-input"
+            style="max-width: 150px;"
+          />
+          <span class="date-separator">至</span>
+          <input 
+            v-model="rechargeEndDate" 
+            type="date" 
+            class="search-input"
+            style="max-width: 150px;"
+          />
+          <button class="search-btn" @click="fetchRechargeData">查询</button>
+        </div>
+        
+        <div class="recharge-tabs">
+          <div 
+            class="recharge-tab-item" 
+            :class="{ active: selectedRechargeTab === 'overview' }"
+            @click="selectedRechargeTab = 'overview'; fetchRechargeOverview()"
+          >
+            📊 充值总览
+          </div>
+          <div 
+            class="recharge-tab-item" 
+            :class="{ active: selectedRechargeTab === 'users' }"
+            @click="selectedRechargeTab = 'users'; fetchUserRechargeStats()"
+          >
+            👥 用户充值统计
+          </div>
+          <div 
+            class="recharge-tab-item" 
+            :class="{ active: selectedRechargeTab === 'orders' }"
+            @click="selectedRechargeTab = 'orders'; fetchRechargeOrders()"
+          >
+            📋 充值订单
+          </div>
+          <div 
+            class="recharge-tab-item" 
+            :class="{ active: selectedRechargeTab === 'trend' }"
+            @click="selectedRechargeTab = 'trend'; fetchRechargeTrend()"
+          >
+            📈 每日趋势
+          </div>
+        </div>
+        
+        <div v-if="selectedRechargeTab === 'overview'" class="recharge-overview">
+          <div class="stats-cards" style="grid-template-columns: repeat(3, 1fr);">
+            <div class="stat-card">
+              <div class="stat-icon">💰</div>
+              <div class="stat-info">
+                <span class="stat-value">¥{{ rechargeOverview.total_amount.toLocaleString() }}</span>
+                <span class="stat-label">总充值金额</span>
+              </div>
+            </div>
+            <div class="stat-card">
+              <div class="stat-icon">💎</div>
+              <div class="stat-info">
+                <span class="stat-value">{{ rechargeOverview.total_diamonds.toLocaleString() }}</span>
+                <span class="stat-label">总发放钻石</span>
+              </div>
+            </div>
+            <div class="stat-card">
+              <div class="stat-icon">👥</div>
+              <div class="stat-info">
+                <span class="stat-value">{{ rechargeOverview.total_users }}</span>
+                <span class="stat-label">充值用户数</span>
+              </div>
+            </div>
+            <div class="stat-card">
+              <div class="stat-icon">📦</div>
+              <div class="stat-info">
+                <span class="stat-value">{{ rechargeOverview.total_paid_orders }}</span>
+                <span class="stat-label">支付订单数</span>
+              </div>
+            </div>
+            <div class="stat-card">
+              <div class="stat-icon">📊</div>
+              <div class="stat-info">
+                <span class="stat-value">¥{{ rechargeOverview.avg_amount_per_user.toLocaleString() }}</span>
+                <span class="stat-label">人均充值</span>
+              </div>
+            </div>
+            <div class="stat-card">
+              <div class="stat-icon">📈</div>
+              <div class="stat-info">
+                <span class="stat-value">¥{{ rechargeOverview.avg_amount_per_order.toLocaleString() }}</span>
+                <span class="stat-label">平均订单金额</span>
+              </div>
+            </div>
+          </div>
+        </div>
+        
+        <div v-if="selectedRechargeTab === 'users'" class="recharge-users">
+          <div class="search-bar">
+            <input 
+              v-model="rechargeSearch" 
+              type="text" 
+              class="search-input" 
+              placeholder="搜索用户名或手机号..."
+            />
+            <button class="search-btn" @click="searchRechargeUsers">搜索</button>
+          </div>
+          
+          <div class="table-container">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>用户ID</th>
+                  <th>用户名</th>
+                  <th>手机号</th>
+                  <th>充值次数</th>
+                  <th>充值金额</th>
+                  <th>获得钻石</th>
+                  <th>首次充值</th>
+                  <th>最后充值</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr v-for="stat in rechargeUserStats" :key="stat.user_id">
+                  <td>{{ stat.user_id }}</td>
+                  <td>{{ stat.username }}</td>
+                  <td>{{ stat.phone }}</td>
+                  <td>{{ stat.total_orders }}</td>
+                  <td>
+                    <span class="amount-positive">¥{{ stat.total_amount.toLocaleString() }}</span>
+                  </td>
+                  <td>💎 {{ stat.total_diamonds.toLocaleString() }}</td>
+                  <td>{{ stat.first_order_at ? formatTime(stat.first_order_at) : '-' }}</td>
+                  <td>{{ stat.last_order_at ? formatTime(stat.last_order_at) : '-' }}</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          
+          <div v-if="rechargeUserStats.length === 0" class="empty-state">
+            暂无用户充值数据
+          </div>
+          
+          <div class="pagination">
+            <button 
+              @click="prevRechargePage" 
+              :disabled="rechargePage <= 1"
+              class="page-btn"
+            >
+              上一页
+            </button>
+            <span class="page-info">第 {{ rechargePage }} 页 / 共 {{ Math.ceil(rechargeTotal / rechargePageSize) || 1 }} 页</span>
+            <button 
+              @click="nextRechargePage"
+              :disabled="rechargeUserStats.length < rechargePageSize"
+              class="page-btn"
+            >
+              下一页
+            </button>
+          </div>
+        </div>
+        
+        <div v-if="selectedRechargeTab === 'orders'" class="recharge-orders">
+          <div class="search-bar">
+            <select v-model="rechargeOrderStatus" class="filter-select" @change="fetchRechargeOrders">
+              <option value="">全部状态</option>
+              <option value="pending">待支付</option>
+              <option value="paid">已支付</option>
+              <option value="cancelled">已取消</option>
+            </select>
+          </div>
+          
+          <div class="table-container">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>订单号</th>
+                  <th>用户ID</th>
+                  <th>金额</th>
+                  <th>钻石</th>
+                  <th>状态</th>
+                  <th>支付方式</th>
+                  <th>创建时间</th>
+                  <th>支付时间</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr v-for="order in rechargeOrders" :key="order.id">
+                  <td><code class="order-no">{{ order.order_no }}</code></td>
+                  <td>{{ order.user_id }}</td>
+                  <td>
+                    <span class="amount-positive">¥{{ order.amount_yuan.toLocaleString() }}</span>
+                  </td>
+                  <td>💎 {{ order.diamonds.toLocaleString() }}</td>
+                  <td>
+                    <span class="status-badge" :class="getOrderStatusClass(order.status)">
+                      {{ getOrderStatusText(order.status) }}
+                    </span>
+                  </td>
+                  <td>{{ order.payment_method || '-' }}</td>
+                  <td>{{ formatTime(order.created_at) }}</td>
+                  <td>{{ order.paid_at ? formatTime(order.paid_at) : '-' }}</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          
+          <div v-if="rechargeOrders.length === 0" class="empty-state">
+            暂无充值订单数据
+          </div>
+          
+          <div class="pagination">
+            <button 
+              @click="prevRechargeOrderPage" 
+              :disabled="rechargeOrderPage <= 1"
+              class="page-btn"
+            >
+              上一页
+            </button>
+            <span class="page-info">第 {{ rechargeOrderPage }} 页</span>
+            <button 
+              @click="nextRechargeOrderPage"
+              :disabled="rechargeOrders.length < rechargeOrderPageSize"
+              class="page-btn"
+            >
+              下一页
+            </button>
+          </div>
+        </div>
+        
+        <div v-if="selectedRechargeTab === 'trend'" class="recharge-trend">
+          <div class="search-bar">
+            <select v-model="rechargeTrendDays" class="filter-select" @change="fetchRechargeTrend">
+              <option :value="7">最近7天</option>
+              <option :value="14">最近14天</option>
+              <option :value="30">最近30天</option>
+            </select>
+          </div>
+          
+          <div class="trend-chart-container">
+            <div class="trend-header">
+              <h3 class="trend-title">📈 每日充值趋势</h3>
+            </div>
+            
+            <div class="trend-chart">
+              <div 
+                v-for="item in rechargeTrend.daily" 
+                :key="item.date" 
+                class="trend-item"
+              >
+                <div class="trend-date">{{ formatDate(item.date) }}</div>
+                <div class="trend-bars">
+                  <div class="trend-bar-wrapper">
+                    <div class="trend-bar-label">订单: {{ item.total_orders }}</div>
+                    <div class="trend-bar">
+                      <div 
+                        class="trend-bar-fill orders"
+                        :style="{ height: getTrendHeight(item.total_orders, 'orders') + '%' }"
+                      ></div>
+                    </div>
+                  </div>
+                  <div class="trend-bar-wrapper">
+                    <div class="trend-bar-label">金额: ¥{{ item.total_amount }}</div>
+                    <div class="trend-bar">
+                      <div 
+                        class="trend-bar-fill amount"
+                        :style="{ height: getTrendHeight(item.total_amount, 'amount') + '%' }"
+                      ></div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+            
+            <div class="trend-summary">
+              <div class="summary-item">
+                <span class="summary-label">总订单:</span>
+                <span class="summary-value">{{ totalTrendOrders }}</span>
+              </div>
+              <div class="summary-item">
+                <span class="summary-label">总金额:</span>
+                <span class="summary-value">¥{{ totalTrendAmount.toLocaleString() }}</span>
+              </div>
+              <div class="summary-item">
+                <span class="summary-label">日均订单:</span>
+                <span class="summary-value">{{ avgTrendOrders.toFixed(1) }}</span>
+              </div>
+              <div class="summary-item">
+                <span class="summary-label">日均金额:</span>
+                <span class="summary-value">¥{{ avgTrendAmount.toFixed(0) }}</span>
+              </div>
+            </div>
+          </div>
         </div>
       </div>
       
@@ -805,13 +1106,16 @@
 import { ref, watch, onMounted, computed } from 'vue'
 import { useRouter } from 'vue-router'
 import { useUserStore } from '../stores/userStore'
-import { User, Prize, LotteryRecord, LotteryStats, SystemConfig, LotteryType, PaginatedResponse } from '../types'
+import { 
+  User, Prize, LotteryRecord, LotteryStats, SystemConfig, LotteryType, 
+  PaginatedResponse, RechargeOverview, UserRechargeStats, TrendStats, Order
+} from '../types'
 import api from '../api'
 
 const router = useRouter()
 const userStore = useUserStore()
 
-const activeTab = ref<'stats' | 'users' | 'prizes' | 'records' | 'lottery-types' | 'configs' | 'grant-jackpot'>('stats')
+const activeTab = ref<'stats' | 'users' | 'prizes' | 'records' | 'recharge' | 'lottery-types' | 'configs' | 'grant-jackpot'>('stats')
 
 const stats = ref<LotteryStats>({
   total_spins: 0,
@@ -882,6 +1186,34 @@ const selectedGrantLotteryType = computed(() => {
 })
 
 let grantSearchDebounceTimer: ReturnType<typeof setTimeout> | null = null
+
+const rechargeOverview = ref<RechargeOverview>({
+  total_orders: 0,
+  total_paid_orders: 0,
+  total_amount: 0,
+  total_diamonds: 0,
+  total_users: 0,
+  avg_amount_per_user: 0,
+  avg_amount_per_order: 0
+})
+
+const rechargeUserStats = ref<UserRechargeStats[]>([])
+const rechargePage = ref(1)
+const rechargePageSize = 10
+const rechargeSearch = ref('')
+const rechargeStartDate = ref('')
+const rechargeEndDate = ref('')
+const rechargeTotal = ref(0)
+
+const rechargeTrend = ref<TrendStats>({ daily: [] })
+const rechargeTrendDays = ref(7)
+
+const selectedRechargeTab = ref<'overview' | 'users' | 'orders' | 'trend'>('overview')
+const rechargeOrders = ref<Order[]>([])
+const rechargeOrderPage = ref(1)
+const rechargeOrderPageSize = 10
+const rechargeOrderTotal = ref(0)
+const rechargeOrderStatus = ref<string>('')
 
 const searchGrantUsers = () => {
   if (grantSearchDebounceTimer) {
@@ -1301,6 +1633,167 @@ const getConfigDisplay = (config: SystemConfig) => {
   return config.config_value
 }
 
+const fetchRechargeOverview = async () => {
+  try {
+    const params: any = {}
+    if (rechargeStartDate.value) params.start_date = rechargeStartDate.value
+    if (rechargeEndDate.value) params.end_date = rechargeEndDate.value
+    
+    const response = await api.get<RechargeOverview>('/system/orders/overview', { params })
+    rechargeOverview.value = response.data
+  } catch (err) {
+    console.error('Failed to fetch recharge overview:', err)
+  }
+}
+
+const fetchUserRechargeStats = async () => {
+  try {
+    const params: any = {
+      page: rechargePage.value,
+      page_size: rechargePageSize
+    }
+    if (rechargeSearch.value) params.search = rechargeSearch.value
+    if (rechargeStartDate.value) params.start_date = rechargeStartDate.value
+    if (rechargeEndDate.value) params.end_date = rechargeEndDate.value
+    
+    const response = await api.get<PaginatedResponse<UserRechargeStats>>('/system/orders/user-stats', { params })
+    rechargeUserStats.value = response.data.data
+    rechargeTotal.value = response.data.total
+  } catch (err) {
+    console.error('Failed to fetch user recharge stats:', err)
+  }
+}
+
+const fetchRechargeOrders = async () => {
+  try {
+    const params: any = {
+      page: rechargeOrderPage.value,
+      page_size: rechargeOrderPageSize
+    }
+    if (rechargeOrderStatus.value) params.status = rechargeOrderStatus.value
+    if (rechargeStartDate.value) params.start_date = rechargeStartDate.value
+    if (rechargeEndDate.value) params.end_date = rechargeEndDate.value
+    
+    const response = await api.get<PaginatedResponse<Order>>('/system/orders', { params })
+    rechargeOrders.value = response.data.data
+    rechargeOrderTotal.value = response.data.total
+  } catch (err) {
+    console.error('Failed to fetch recharge orders:', err)
+  }
+}
+
+const fetchRechargeTrend = async () => {
+  try {
+    const response = await api.get<TrendStats>('/system/stats/trend', {
+      params: { days: rechargeTrendDays.value }
+    })
+    rechargeTrend.value = response.data
+  } catch (err) {
+    console.error('Failed to fetch recharge trend:', err)
+  }
+}
+
+const fetchRechargeData = () => {
+  if (selectedRechargeTab.value === 'overview') {
+    fetchRechargeOverview()
+  } else if (selectedRechargeTab.value === 'users') {
+    rechargePage.value = 1
+    fetchUserRechargeStats()
+  } else if (selectedRechargeTab.value === 'orders') {
+    rechargeOrderPage.value = 1
+    fetchRechargeOrders()
+  } else if (selectedRechargeTab.value === 'trend') {
+    fetchRechargeTrend()
+  }
+}
+
+const searchRechargeUsers = () => {
+  rechargePage.value = 1
+  fetchUserRechargeStats()
+}
+
+const prevRechargePage = () => {
+  if (rechargePage.value > 1) {
+    rechargePage.value--
+    fetchUserRechargeStats()
+  }
+}
+
+const nextRechargePage = () => {
+  rechargePage.value++
+  fetchUserRechargeStats()
+}
+
+const prevRechargeOrderPage = () => {
+  if (rechargeOrderPage.value > 1) {
+    rechargeOrderPage.value--
+    fetchRechargeOrders()
+  }
+}
+
+const nextRechargeOrderPage = () => {
+  rechargeOrderPage.value++
+  fetchRechargeOrders()
+}
+
+const getOrderStatusText = (status: string) => {
+  const statusMap: Record<string, string> = {
+    'pending': '待支付',
+    'paid': '已支付',
+    'cancelled': '已取消',
+    'refunded': '已退款'
+  }
+  return statusMap[status] || status
+}
+
+const getOrderStatusClass = (status: string) => {
+  const classMap: Record<string, string> = {
+    'pending': 'pending',
+    'paid': 'active',
+    'cancelled': 'inactive',
+    'refunded': 'inactive'
+  }
+  return classMap[status] || ''
+}
+
+const formatDate = (dateStr: string) => {
+  const date = new Date(dateStr)
+  const month = (date.getMonth() + 1).toString().padStart(2, '0')
+  const day = date.getDate().toString().padStart(2, '0')
+  return `${month}-${day}`
+}
+
+const getTrendHeight = (value: number, type: 'orders' | 'amount') => {
+  if (rechargeTrend.value.daily.length === 0) return 0
+  
+  let maxValue = 0
+  for (const item of rechargeTrend.value.daily) {
+    const val = type === 'orders' ? item.total_orders : item.total_amount
+    if (val > maxValue) maxValue = val
+  }
+  
+  if (maxValue === 0) return 0
+  return Math.max((value / maxValue) * 100, 5)
+}
+
+const totalTrendOrders = computed(() => {
+  return rechargeTrend.value.daily.reduce((sum, item) => sum + item.total_orders, 0)
+})
+
+const totalTrendAmount = computed(() => {
+  return rechargeTrend.value.daily.reduce((sum, item) => sum + item.total_amount, 0)
+})
+
+const avgTrendOrders = computed(() => {
+  if (rechargeTrend.value.daily.length === 0) return 0
+  return totalTrendOrders.value / rechargeTrend.value.daily.length
+})
+
+const avgTrendAmount = computed(() => {
+  if (rechargeTrend.value.daily.length === 0) return 0
+  return totalTrendAmount.value / rechargeTrend.value.daily.length
+})
+
 const handleLogout = () => {
   userStore.logout()
   router.push('/login')
@@ -1313,6 +1806,9 @@ watch(activeTab, (newTab) => {
   if (newTab === 'records') fetchRecords()
   if (newTab === 'lottery-types') fetchLotteryTypes()
   if (newTab === 'configs') fetchConfigs()
+  if (newTab === 'recharge') {
+    fetchRechargeData()
+  }
   if (newTab === 'grant-jackpot') {
     if (prizes.value.length === 0) fetchPrizes()
     if (lotteryTypes.value.length === 0) fetchLotteryTypes()
@@ -2393,5 +2889,198 @@ onMounted(() => {
 .records-table .positive {
   color: #22c55e;
   font-weight: 500;
+}
+
+.recharge-tabs {
+  display: flex;
+  gap: 10px;
+  margin-bottom: 25px;
+  flex-wrap: wrap;
+}
+
+.recharge-tab-item {
+  padding: 12px 24px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 10px;
+  color: #a0a0a0;
+  cursor: pointer;
+  font-size: 0.95rem;
+  transition: all 0.3s ease;
+}
+
+.recharge-tab-item:hover {
+  background: rgba(255, 215, 0, 0.1);
+  border-color: rgba(255, 215, 0, 0.3);
+  color: #ffd700;
+}
+
+.recharge-tab-item.active {
+  background: linear-gradient(135deg, rgba(255, 215, 0, 0.2) 0%, rgba(255, 139, 0, 0.2) 100%);
+  border-color: #ffd700;
+  color: #ffd700;
+  font-weight: 600;
+}
+
+.date-separator {
+  color: #a0a0a0;
+  display: flex;
+  align-items: center;
+  padding: 0 5px;
+}
+
+.amount-positive {
+  color: #22c55e;
+  font-weight: 600;
+}
+
+.order-no {
+  font-family: 'Consolas', 'Monaco', monospace;
+  font-size: 0.85rem;
+  color: #667eea;
+  background: rgba(102, 126, 234, 0.1);
+  padding: 2px 8px;
+  border-radius: 4px;
+}
+
+.status-badge.pending {
+  background: rgba(255, 152, 0, 0.2);
+  color: #ff9800;
+}
+
+.trend-chart-container {
+  background: rgba(255, 255, 255, 0.02);
+  border-radius: 15px;
+  border: 1px solid rgba(255, 255, 255, 0.05);
+  padding: 25px;
+}
+
+.trend-header {
+  margin-bottom: 20px;
+}
+
+.trend-title {
+  color: #ffd700;
+  font-size: 1.2rem;
+  margin: 0;
+}
+
+.trend-chart {
+  display: flex;
+  gap: 15px;
+  align-items: flex-end;
+  min-height: 250px;
+  padding-bottom: 10px;
+  overflow-x: auto;
+}
+
+.trend-item {
+  flex: 1;
+  min-width: 60px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+
+.trend-date {
+  color: #a0a0a0;
+  font-size: 0.8rem;
+  text-align: center;
+}
+
+.trend-bars {
+  display: flex;
+  gap: 5px;
+  align-items: flex-end;
+  height: 200px;
+}
+
+.trend-bar-wrapper {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+}
+
+.trend-bar-label {
+  color: #a0a0a0;
+  font-size: 0.75rem;
+  text-align: center;
+  margin-bottom: 5px;
+  white-space: nowrap;
+}
+
+.trend-bar {
+  width: 25px;
+  height: 180px;
+  background: rgba(255, 255, 255, 0.05);
+  border-radius: 4px 4px 0 0;
+  display: flex;
+  align-items: flex-end;
+  overflow: hidden;
+}
+
+.trend-bar-fill {
+  width: 100%;
+  border-radius: 4px 4px 0 0;
+  transition: height 0.5s ease;
+}
+
+.trend-bar-fill.orders {
+  background: linear-gradient(180deg, #667eea 0%, #764ba2 100%);
+}
+
+.trend-bar-fill.amount {
+  background: linear-gradient(180deg, #ffd700 0%, #ff8c00 100%);
+}
+
+.trend-summary {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 15px;
+  margin-top: 25px;
+  padding-top: 20px;
+  border-top: 1px solid rgba(255, 255, 255, 0.05);
+}
+
+.summary-item {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.summary-label {
+  color: #a0a0a0;
+  font-size: 0.85rem;
+}
+
+.summary-value {
+  color: #ffd700;
+  font-size: 1.2rem;
+  font-weight: 600;
+}
+
+@media (max-width: 768px) {
+  .recharge-tabs {
+    flex-direction: column;
+  }
+  
+  .recharge-tab-item {
+    text-align: center;
+  }
+  
+  .trend-summary {
+    grid-template-columns: repeat(2, 1fr);
+  }
+  
+  .trend-chart {
+    min-height: 200px;
+  }
+  
+  .trend-bar {
+    width: 20px;
+    height: 150px;
+  }
 }
 </style>

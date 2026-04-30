@@ -100,3 +100,53 @@ export interface LotteryStats {
     count: number
   }[]
 }
+
+export interface Order {
+  id: number
+  order_no: string
+  user_id: number
+  amount_yuan: number
+  diamonds: number
+  status: 'pending' | 'paid' | 'cancelled' | 'refunded'
+  payment_method: string | null
+  transaction_id: string | null
+  paid_at: string | null
+  cancelled_at: string | null
+  created_at: string
+  updated_at: string
+}
+
+export interface UserRechargeStats {
+  user_id: number
+  username: string
+  phone: string
+  total_orders: number
+  total_amount: number
+  total_diamonds: number
+  first_order_at: string | null
+  last_order_at: string | null
+}
+
+export interface RechargeOverview {
+  total_orders: number
+  total_paid_orders: number
+  total_amount: number
+  total_diamonds: number
+  total_users: number
+  avg_amount_per_user: number
+  avg_amount_per_order: number
+}
+
+export interface DailyStats {
+  date: string
+  new_users: number
+  total_spins: number
+  total_diamonds_spent: number
+  total_diamonds_earned: number
+  total_orders: number
+  total_amount: number
+}
+
+export interface TrendStats {
+  daily: DailyStats[]
+}

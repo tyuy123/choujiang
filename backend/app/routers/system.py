@@ -11,7 +11,7 @@ from app.schemas import (
     OrderResponse, OrderStats, DiamondTransactionResponse,
     DailyStats, TrendStats, UserStats, BatchOperationResult,
     AdminDiamondsUpdate, BatchUserUpdate, UserDetailResponse,
-    PaginatedResponse, ApiResponse
+    PaginatedResponse, ApiResponse, UserRechargeStats, RechargeOverview
 )
 from app.auth import get_current_user, get_current_admin_user
 import json
@@ -179,6 +179,109 @@ def get_order_stats(
         pending_orders=pending_orders,
         paid_orders=paid_orders,
         cancelled_orders=cancelled_orders
+    )
+
+@router.get("/orders/overview", response_model=RechargeOverview)
+def get_recharge_overview(
+    start_date: Optional[str] = None,
+    end_date: Optional[str] = None,
+    current_user: User = Depends(get_current_admin_user),
+    db: Session = Depends(get_db)
+):
+    query = db.query(Order).filter(Order.status == OrderStatus.PAID)
+    
+    if start_date:
+        start = datetime.strptime(start_date, "%Y-%m-%d")
+        query = query.filter(Order.created_at >= start)
+    if end_date:
+        end = datetime.strptime(end_date, "%Y-%m-%d") + timedelta(days=1)
+        query = query.filter(Order.created_at < end)
+    
+    total_orders = query.count()
+    total_amount = query.with_entities(func.sum(Order.amount_yuan)).scalar() or 0
+    total_diamonds = query.with_entities(func.sum(Order.diamonds)).scalar() or 0
+    
+    user_count = query.with_entities(func.count(func.distinct(Order.user_id))).scalar() or 0
+    
+    avg_amount_per_user = total_amount / user_count if user_count > 0 else 0
+    avg_amount_per_order = total_amount / total_orders if total_orders > 0 else 0
+    
+    return RechargeOverview(
+        total_orders=total_orders,
+        total_paid_orders=total_orders,
+        total_amount=total_amount,
+        total_diamonds=total_diamonds,
+        total_users=user_count,
+        avg_amount_per_user=round(avg_amount_per_user, 2),
+        avg_amount_per_order=round(avg_amount_per_order, 2)
+    )
+
+@router.get("/orders/user-stats", response_model=PaginatedResponse)
+def get_user_recharge_stats(
+    page: int = Query(1, ge=1),
+    page_size: int = Query(20, ge=1, le=100),
+    search: Optional[str] = None,
+    start_date: Optional[str] = None,
+    end_date: Optional[str] = None,
+    current_user: User = Depends(get_current_admin_user),
+    db: Session = Depends(get_db)
+):
+    from sqlalchemy.orm import aliased
+    
+    order_query = db.query(Order).filter(Order.status == OrderStatus.PAID)
+    
+    if start_date:
+        start = datetime.strptime(start_date, "%Y-%m-%d")
+        order_query = order_query.filter(Order.created_at >= start)
+    if end_date:
+        end = datetime.strptime(end_date, "%Y-%m-%d") + timedelta(days=1)
+        order_query = order_query.filter(Order.created_at < end)
+    
+    subquery = order_query.subquery()
+    
+    query = db.query(
+        User.id,
+        User.username,
+        User.phone,
+        func.count(subquery.c.id).label('total_orders'),
+        func.coalesce(func.sum(subquery.c.amount_yuan), 0).label('total_amount'),
+        func.coalesce(func.sum(subquery.c.diamonds), 0).label('total_diamonds'),
+        func.min(subquery.c.created_at).label('first_order_at'),
+        func.max(subquery.c.created_at).label('last_order_at')
+    ).outerjoin(
+        subquery, User.id == subquery.c.user_id
+    ).group_by(User.id)
+    
+    if search:
+        query = query.filter(
+            or_(
+                User.username.contains(search),
+                User.phone.contains(search)
+            )
+        )
+    
+    total = query.count()
+    
+    user_stats = query.order_by(desc('total_amount')).offset((page - 1) * page_size).limit(page_size).all()
+    
+    results = []
+    for stat in user_stats:
+        results.append(UserRechargeStats(
+            user_id=stat.id,
+            username=stat.username,
+            phone=stat.phone,
+            total_orders=stat.total_orders,
+            total_amount=stat.total_amount,
+            total_diamonds=stat.total_diamonds,
+            first_order_at=stat.first_order_at,
+            last_order_at=stat.last_order_at
+        ))
+    
+    return PaginatedResponse(
+        total=total,
+        page=page,
+        page_size=page_size,
+        data=results
     )
 
 @router.get("/transactions", response_model=PaginatedResponse)
