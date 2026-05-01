@@ -56,6 +56,25 @@
             </div>
           </div>
         </div>
+        
+        <div v-if="inviter || inviterLoading" class="inviter-section">
+          <h3 class="section-title">🤝 邀请人</h3>
+          <div v-if="inviterLoading" class="inviter-loading">
+            <span>加载中...</span>
+          </div>
+          <div v-else-if="inviter" class="inviter-info">
+            <div class="inviter-avatar">
+              <span class="inviter-avatar-text">{{ inviter.username?.charAt(0)?.toUpperCase() }}</span>
+            </div>
+            <div class="inviter-detail">
+              <span class="inviter-name">{{ inviter.username }}</span>
+              <span class="inviter-hint">您是通过邀请码注册</span>
+            </div>
+          </div>
+          <div v-else class="no-inviter">
+            <span class="no-inviter-text">暂无邀请人</span>
+          </div>
+        </div>
       </div>
       
       <div class="history-card">
@@ -118,6 +137,8 @@ const isLoadingRecords = ref(false)
 const currentPage = ref(1)
 const hasMoreRecords = ref(true)
 const showPurchaseModal = ref(false)
+const inviter = ref<{ id: number; username: string } | null>(null)
+const inviterLoading = ref(false)
 
 const lotteryStats = computed(() => {
   const totalSpins = lotteryRecords.value.length
@@ -206,6 +227,20 @@ const loadMoreRecords = () => {
   fetchLotteryRecords(currentPage.value, true)
 }
 
+const fetchInviter = async () => {
+  inviterLoading.value = true
+  try {
+    const response = await api.get('/invite/inviter')
+    if (response.data.success && response.data.data) {
+      inviter.value = response.data.data
+    }
+  } catch (err) {
+    console.error('Failed to fetch inviter:', err)
+  } finally {
+    inviterLoading.value = false
+  }
+}
+
 const handleLogout = () => {
   userStore.logout()
   router.push('/login')
@@ -213,6 +248,7 @@ const handleLogout = () => {
 
 onMounted(() => {
   fetchLotteryRecords()
+  fetchInviter()
 })
 </script>
 
@@ -562,6 +598,73 @@ onMounted(() => {
 .load-button:disabled {
   opacity: 0.5;
   cursor: not-allowed;
+}
+
+.inviter-section {
+  margin-top: 20px;
+  padding-top: 20px;
+  border-top: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.inviter-loading {
+  text-align: center;
+  padding: 20px;
+  color: #a0a0a0;
+}
+
+.inviter-info {
+  display: flex;
+  align-items: center;
+  gap: 15px;
+  padding: 15px;
+  background: linear-gradient(135deg, rgba(102, 126, 234, 0.1) 0%, rgba(118, 75, 162, 0.1) 100%);
+  border-radius: 12px;
+  border: 1px solid rgba(102, 126, 234, 0.2);
+}
+
+.inviter-avatar {
+  width: 50px;
+  height: 50px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  display: flex;
+  justify-content: center;
+  align-items: center;
+}
+
+.inviter-avatar-text {
+  font-size: 1.5rem;
+  font-weight: bold;
+  color: #fff;
+}
+
+.inviter-detail {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.inviter-name {
+  font-size: 1.1rem;
+  font-weight: 600;
+  color: #fff;
+}
+
+.inviter-hint {
+  font-size: 0.85rem;
+  color: #a0a0a0;
+}
+
+.no-inviter {
+  padding: 20px;
+  text-align: center;
+  background: rgba(255, 255, 255, 0.02);
+  border-radius: 12px;
+}
+
+.no-inviter-text {
+  color: #666;
+  font-size: 0.9rem;
 }
 
 @media (max-width: 768px) {

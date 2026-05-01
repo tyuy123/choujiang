@@ -12,6 +12,8 @@ class TransactionType(enum.Enum):
     ADMIN_GRANT = "admin_grant"
     ADMIN_DEDUCT = "admin_deduct"
     REFUND = "refund"
+    COMMISSION = "commission"
+    COMMISSION_WITHDRAW = "commission_withdraw"
 
 class OrderStatus(enum.Enum):
     PENDING = "pending"
@@ -189,3 +191,20 @@ class JackpotSetting(Base):
     user = relationship("User", foreign_keys=[user_id])
     prize = relationship("Prize")
     lottery_type = relationship("LotteryType")
+
+class Commission(Base):
+    __tablename__ = "commissions"
+    
+    id = Column(Integer, primary_key=True, index=True)
+    user_id = Column(Integer, ForeignKey("users.id"), nullable=False, index=True)
+    order_id = Column(Integer, ForeignKey("orders.id"), nullable=True, index=True)
+    invitee_id = Column(Integer, ForeignKey("users.id"), nullable=True, index=True)
+    amount_yuan = Column(Integer, nullable=False)
+    commission_rate = Column(Numeric(5, 4), nullable=False)
+    commission_amount = Column(Numeric(10, 2), nullable=False)
+    description = Column(String(255), nullable=True)
+    created_at = Column(DateTime, default=datetime.utcnow, index=True)
+    
+    user = relationship("User", foreign_keys=[user_id], backref="commissions")
+    invitee = relationship("User", foreign_keys=[invitee_id])
+    order = relationship("Order")

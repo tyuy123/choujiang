@@ -63,6 +63,19 @@
         <span class="menu-icon">📢</span>
         <span>推广管理</span>
       </div>
+      <div 
+        v-if="userStore.isSuperAdmin" 
+        class="menu-item" 
+        :class="{ active: activeTab === 'all-admin-promotion' }" 
+        @click="activeTab = 'all-admin-promotion'"
+      >
+        <span class="menu-icon">📊</span>
+        <span>所有管理员推广</span>
+      </div>
+      <div class="menu-item" :class="{ active: activeTab === 'commission' }" @click="activeTab = 'commission'">
+        <span class="menu-icon">💰</span>
+        <span>佣金管理</span>
+      </div>
     </div>
     
     <div class="main-content">
@@ -1192,6 +1205,165 @@
           </div>
         </div>
       </div>
+      
+      <div v-if="activeTab === 'all-admin-promotion'" class="tab-content">
+        <h2 class="tab-title">📊 所有管理员推广数据</h2>
+        <p class="tab-subtitle">查看所有管理员的推广统计数据</p>
+        
+        <table v-if="allAdminPromotionStats.length > 0" class="data-table">
+          <thead>
+            <tr>
+              <th>管理员ID</th>
+              <th>用户名</th>
+              <th>邀请码</th>
+              <th>邀请用户数</th>
+              <th>充值订单数</th>
+              <th>充值总金额</th>
+              <th>佣金总金额</th>
+              <th>状态</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr v-for="stat in allAdminPromotionStats" :key="stat.admin_id">
+              <td>{{ stat.admin_id }}</td>
+              <td>{{ stat.username }}</td>
+              <td><span class="highlight">{{ stat.invite_code || '暂无' }}</span></td>
+              <td>{{ stat.total_invitees }}</td>
+              <td>{{ stat.paid_orders_count }}</td>
+              <td>¥{{ stat.total_recharge_amount.toLocaleString() }}</td>
+              <td class="commission-amount">¥{{ stat.total_commission.toFixed(2) }}</td>
+              <td>
+                <span class="status-badge" :class="stat.is_active ? 'active' : 'inactive'">
+                  {{ stat.is_active ? '正常' : '禁用' }}
+                </span>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+        
+        <div v-else class="empty-state">
+          暂无数据
+        </div>
+        
+        <div v-if="allAdminPromotionStats.length > 0" class="pagination">
+          <button 
+            @click="prevAllAdminPromotionPage" 
+            :disabled="allAdminPromotionPage <= 1"
+            class="page-btn"
+          >
+            上一页
+          </button>
+          <span class="page-info">第 {{ allAdminPromotionPage }} 页</span>
+          <button 
+            @click="nextAllAdminPromotionPage"
+            class="page-btn"
+          >
+            下一页
+          </button>
+        </div>
+      </div>
+      
+      <div v-if="activeTab === 'commission'" class="tab-content">
+        <h2 class="tab-title">💰 佣金管理</h2>
+        <p class="tab-subtitle">管理佣金比例和查看佣金记录</p>
+        
+        <div v-if="userStore.isSuperAdmin" class="invite-card">
+          <div class="invite-header">
+            <h3>佣金比例设置</h3>
+            <span class="form-hint">只有超级管理员可以修改佣金比例</span>
+          </div>
+          <div class="commission-rate-section">
+            <div class="commission-rate-form">
+              <div class="rate-input-group">
+                <label class="form-label">佣金比例 (0-1)</label>
+                <div class="rate-input-wrapper">
+                  <input 
+                    type="number" 
+                    v-model="commissionRate" 
+                    step="0.01"
+                    min="0"
+                    max="1"
+                    class="form-input rate-input"
+                    placeholder="例如: 0.05 表示 5%"
+                  />
+                  <span class="rate-percent">{{ (parseFloat(commissionRate) * 100).toFixed(1) }}%</span>
+                </div>
+              </div>
+              <div class="rate-hint">
+                <p>佣金按用户充值金额的比例计算。例如：比例为 0.05 时，用户充值 100 元，邀请人获得 5 元佣金。</p>
+              </div>
+              <button 
+                @click="saveCommissionRate" 
+                :disabled="commissionRateLoading"
+                class="copy-btn"
+              >
+                {{ commissionRateLoading ? '保存中...' : '保存比例' }}
+              </button>
+            </div>
+          </div>
+        </div>
+        
+        <div class="invite-stats">
+          <div class="stat-item">
+            <span class="stat-value">¥{{ commissionStats.total_commission.toFixed(2) }}</span>
+            <span class="stat-label">累计佣金</span>
+          </div>
+          <div class="stat-item">
+            <span class="stat-value">{{ commissionStats.total_orders }}</span>
+            <span class="stat-label">佣金订单数</span>
+          </div>
+        </div>
+        
+        <div class="invite-list-section">
+          <h3 class="section-title">佣金记录</h3>
+          
+          <table v-if="commissionList.length > 0" class="data-table">
+            <thead>
+              <tr>
+                <th>ID</th>
+                <th>被邀请用户</th>
+                <th>充值金额</th>
+                <th>佣金比例</th>
+                <th>佣金金额</th>
+                <th>说明</th>
+                <th>时间</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr v-for="comm in commissionList" :key="comm.id">
+                <td>{{ comm.id }}</td>
+                <td>{{ comm.invitee_username || '未知' }}</td>
+                <td>¥{{ comm.amount_yuan }}</td>
+                <td>{{ (comm.commission_rate * 100).toFixed(1) }}%</td>
+                <td class="commission-amount">+¥{{ comm.commission_amount.toFixed(2) }}</td>
+                <td class="description-cell">{{ comm.description }}</td>
+                <td>{{ formatTime(comm.created_at) }}</td>
+              </tr>
+            </tbody>
+          </table>
+          
+          <div v-else class="empty-state">
+            暂无佣金记录
+          </div>
+          
+          <div v-if="commissionList.length > 0" class="pagination">
+            <button 
+              @click="prevCommissionPage" 
+              :disabled="commissionPage <= 1"
+              class="page-btn"
+            >
+              上一页
+            </button>
+            <span class="page-info">第 {{ commissionPage }} 页</span>
+            <button 
+              @click="nextCommissionPage"
+              class="page-btn"
+            >
+              下一页
+            </button>
+          </div>
+        </div>
+      </div>
     </div>
     
     <div v-if="showQrCodeModal" class="modal-overlay" @click="closeQrCodeModal">
@@ -1398,6 +1570,7 @@ const userStore = useUserStore()
 
 const CRITICAL_CONFIGS = [
   'diamonds.exchange_rate',
+  'commission.rate',
 ]
 
 const isCriticalConfig = (configKey: string) => {
@@ -1423,7 +1596,7 @@ const canManageUser = (targetUser: User) => {
   return true
 }
 
-const activeTab = ref<'stats' | 'users' | 'prizes' | 'records' | 'recharge' | 'lottery-types' | 'configs' | 'grant-jackpot' | 'admin-users' | 'promotion'>('stats')
+const activeTab = ref<'stats' | 'users' | 'prizes' | 'records' | 'recharge' | 'lottery-types' | 'configs' | 'grant-jackpot' | 'admin-users' | 'promotion' | 'all-admin-promotion' | 'commission'>('stats')
 
 const stats = ref<LotteryStats>({
   total_spins: 0,
@@ -1450,6 +1623,22 @@ const inviteePage = ref(1)
 const inviteePageSize = ref(10)
 const qrCodeUrl = ref<string>('')
 const showQrCodeModal = ref(false)
+
+const allAdminPromotionStats = ref<any[]>([])
+const allAdminPromotionPage = ref(1)
+const allAdminPromotionPageSize = ref(10)
+const allAdminPromotionTotal = ref(0)
+
+const commissionRate = ref<string>('0.00')
+const commissionRateLoading = ref(false)
+const commissionStats = ref({
+  total_commission: 0,
+  total_orders: 0
+})
+const commissionList = ref<any[]>([])
+const commissionPage = ref(1)
+const commissionPageSize = ref(10)
+const commissionTotal = ref(0)
 
 const prizes = ref<Prize[]>([])
 const showAddPrizeModal = ref(false)
@@ -1762,6 +1951,103 @@ const prevInviteePage = () => {
 const nextInviteePage = () => {
   inviteePage.value++
   fetchInvitees()
+}
+
+const fetchAllAdminPromotionStats = async () => {
+  try {
+    const params = {
+      page: allAdminPromotionPage.value,
+      page_size: allAdminPromotionPageSize.value
+    }
+    const response = await api.get('/invite/admin-stats', { params })
+    allAdminPromotionStats.value = response.data.data
+    allAdminPromotionTotal.value = response.data.total
+  } catch (err) {
+    console.error('Failed to fetch all admin promotion stats:', err)
+  }
+}
+
+const prevAllAdminPromotionPage = () => {
+  if (allAdminPromotionPage.value > 1) {
+    allAdminPromotionPage.value--
+    fetchAllAdminPromotionStats()
+  }
+}
+
+const nextAllAdminPromotionPage = () => {
+  allAdminPromotionPage.value++
+  fetchAllAdminPromotionStats()
+}
+
+const fetchCommissionRate = async () => {
+  try {
+    const response = await api.get('/system/configs/commission.rate')
+    commissionRate.value = response.data.config_value
+  } catch (err) {
+    console.error('Failed to fetch commission rate:', err)
+  }
+}
+
+const saveCommissionRate = async () => {
+  if (!userStore.isSuperAdmin) {
+    alert('只有超级管理员可以修改佣金比例')
+    return
+  }
+  
+  const rate = parseFloat(commissionRate.value)
+  if (isNaN(rate) || rate < 0 || rate > 1) {
+    alert('佣金比例必须在 0-1 之间')
+    return
+  }
+  
+  commissionRateLoading.value = true
+  try {
+    await api.put('/system/configs/commission.rate', {
+      config_value: commissionRate.value
+    })
+    alert('佣金比例保存成功')
+  } catch (err: any) {
+    alert(err.response?.data?.detail || '保存失败')
+  } finally {
+    commissionRateLoading.value = false
+  }
+}
+
+const fetchCommissionStats = async () => {
+  try {
+    const response = await api.get('/invite/commission/stats')
+    if (response.data.success) {
+      commissionStats.value = response.data.data
+    }
+  } catch (err) {
+    console.error('Failed to fetch commission stats:', err)
+  }
+}
+
+const fetchCommissionList = async () => {
+  try {
+    const params = {
+      page: commissionPage.value,
+      page_size: commissionPageSize.value
+    }
+    const response = await api.get('/invite/commission/list', { params })
+    commissionList.value = response.data.data
+    commissionTotal.value = response.data.total
+  } catch (err) {
+    console.error('Failed to fetch commission list:', err)
+  }
+}
+
+const prevCommissionPage = () => {
+  if (commissionPage.value > 1) {
+    commissionPage.value--
+    fetchCommissionList()
+  }
+}
+
+const nextCommissionPage = () => {
+  commissionPage.value++
+  fetchCommissionList()
 }
 
 const startEditDiamonds = (user: User) => {
@@ -2328,6 +2614,14 @@ watch(activeTab, (newTab) => {
   if (newTab === 'promotion') {
     fetchInviteStats()
     fetchInvitees()
+  }
+  if (newTab === 'all-admin-promotion') {
+    fetchAllAdminPromotionStats()
+  }
+  if (newTab === 'commission') {
+    fetchCommissionRate()
+    fetchCommissionStats()
+    fetchCommissionList()
   }
 })
 
@@ -4010,6 +4304,97 @@ onMounted(() => {
   
   .link-actions button {
     flex: 1;
+  }
+}
+
+.commission-rate-section {
+  display: flex;
+  justify-content: center;
+}
+
+.commission-rate-form {
+  width: 100%;
+  max-width: 500px;
+}
+
+.rate-input-group {
+  margin-bottom: 20px;
+}
+
+.rate-input-group .form-label {
+  display: block;
+  margin-bottom: 8px;
+  color: #e0e0e0;
+  font-size: 0.95rem;
+}
+
+.rate-input-wrapper {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.rate-input {
+  flex: 1;
+  padding: 12px 15px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 10px;
+  color: #e0e0e0;
+  font-size: 1rem;
+}
+
+.rate-percent {
+  padding: 12px 20px;
+  background: rgba(255, 215, 0, 0.1);
+  border: 1px solid rgba(255, 215, 0, 0.3);
+  border-radius: 10px;
+  color: #ffd700;
+  font-size: 1.1rem;
+  font-weight: 600;
+  min-width: 80px;
+  text-align: center;
+}
+
+.rate-hint {
+  padding: 15px;
+  background: rgba(255, 255, 255, 0.02);
+  border-radius: 10px;
+  margin-bottom: 20px;
+}
+
+.rate-hint p {
+  color: #a0a0a0;
+  font-size: 0.9rem;
+  margin: 0;
+  line-height: 1.6;
+}
+
+.commission-amount {
+  color: #22c55e !important;
+  font-weight: 600;
+}
+
+.description-cell {
+  max-width: 200px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.85rem;
+  color: #888;
+}
+
+@media (max-width: 768px) {
+  .rate-input-wrapper {
+    flex-direction: column;
+  }
+  
+  .rate-input-wrapper .rate-input {
+    width: 100%;
+  }
+  
+  .rate-input-wrapper .rate-percent {
+    width: 100%;
   }
 }
 </style>

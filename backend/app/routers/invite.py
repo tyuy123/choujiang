@@ -7,7 +7,7 @@ import io
 from app.database import get_db
 from app.models import User
 from app.schemas import UserResponse, PaginatedResponse, ApiResponse
-from app.auth import get_current_user, get_current_admin_user
+from app.auth import get_current_user, get_current_admin_user, get_current_super_admin_user
 from app.invite_service import invite_code_service
 from app.config import settings
 
@@ -171,4 +171,55 @@ def get_my_inviter(
             "id": inviter.id,
             "username": inviter.username
         }
+    )
+
+
+@router.get("/admin-stats", response_model=PaginatedResponse)
+def get_all_admin_invite_stats(
+    page: int = Query(1, ge=1),
+    page_size: int = Query(20, ge=1, le=100),
+    current_user: User = Depends(get_current_super_admin_user),
+    db: Session = Depends(get_db)
+):
+    result = invite_code_service.get_all_admin_invite_stats(db, page, page_size)
+    
+    return PaginatedResponse(
+        total=result["total"],
+        page=result["page"],
+        page_size=result["page_size"],
+        data=result["stats"]
+    )
+
+
+@router.get("/commission/stats", response_model=ApiResponse)
+def get_my_commission_stats(
+    current_user: User = Depends(get_current_admin_user),
+    db: Session = Depends(get_db)
+):
+    stats = invite_code_service.get_commission_stats(db, current_user.id)
+    
+    return ApiResponse(
+        success=True,
+        message="获取成功",
+        data={
+            "total_commission": stats["total_commission"],
+            "total_orders": stats["total_orders"]
+        }
+    )
+
+
+@router.get("/commission/list", response_model=PaginatedResponse)
+def get_my_commission_list(
+    page: int = Query(1, ge=1),
+    page_size: int = Query(20, ge=1, le=100),
+    current_user: User = Depends(get_current_admin_user),
+    db: Session = Depends(get_db)
+):
+    result = invite_code_service.get_commission_list(db, current_user.id, page, page_size)
+    
+    return PaginatedResponse(
+        total=result["total"],
+        page=result["page"],
+        page_size=result["page_size"],
+        data=result["commissions"]
     )

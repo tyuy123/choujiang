@@ -14,6 +14,7 @@ from app.schemas import (
     BatchLotteryRequest, BatchLotteryResult, BatchLotteryPrize
 )
 from app.auth import get_current_user, get_current_admin_user
+from app.invite_service import invite_code_service
 
 router = APIRouter(prefix="/lottery", tags=["抽奖"])
 
@@ -395,6 +396,7 @@ def purchase_diamonds(
         paid_at=datetime.utcnow()
     )
     db.add(order)
+    db.flush()
     
     balance_before = current_user.diamonds
     current_user.diamonds += diamonds_earned
@@ -410,6 +412,8 @@ def purchase_diamonds(
         related_id=order.id
     )
     db.add(transaction)
+    
+    invite_code_service.process_commission(db, order)
     
     db.commit()
     db.refresh(current_user)

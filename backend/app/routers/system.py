@@ -17,6 +17,7 @@ from app.auth import get_current_user, get_current_admin_user, get_current_super
 
 CRITICAL_CONFIGS = [
     "diamonds.exchange_rate",
+    "commission.rate",
 ]
 import json
 
@@ -675,6 +676,13 @@ def init_default_configs():
             "config_value": "10000",
             "config_type": "integer",
             "description": "大奖阈值（钻石价值大于等于此值的奖品视为大奖），设为0表示使用固定大奖列表",
+            "is_editable": True
+        },
+        {
+            "config_key": "commission.rate",
+            "config_value": "0.00",
+            "config_type": "decimal",
+            "description": "佣金比例（0-1之间的小数，例如0.05表示5%），只有超级管理员可以修改",
             "is_editable": True
         }
     ]
