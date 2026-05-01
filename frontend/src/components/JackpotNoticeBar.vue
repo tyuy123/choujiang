@@ -21,7 +21,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, watch, onMounted, onUnmounted } from 'vue'
+import { ref, watch, onMounted, onUnmounted } from 'vue'
 import { useJackpotNoticeStore } from '../stores/jackpotNoticeStore'
 import { useUserStore } from '../stores/userStore'
 import { JackpotNotice } from '../types'
@@ -32,29 +32,41 @@ const userStore = useUserStore()
 const showNotice = ref(false)
 const currentNotice = ref<JackpotNotice | null>(null)
 const noticeQueue = ref<JackpotNotice[]>([])
-const displayedIds = ref<Set<number>>(new Set())
+const processingIds = ref<Set<number>>(new Set())
 
 let displayTimer: ReturnType<typeof setTimeout> | null = null
+let checkInterval: ReturnType<typeof setInterval> | null = null
 
 const showNextNotice = () => {
-  if (noticeQueue.value.length > 0) {
-    const nextNotice = noticeQueue.value.shift()
-    if (nextNotice) {
-      currentNotice.value = nextNotice
-      showNotice.value = true
-      
-      if (displayTimer) {
-        clearTimeout(displayTimer)
-      }
-      
-      displayTimer = setTimeout(() => {
-        closeCurrentNotice()
-      }, 8000)
-    }
+  if (showNotice.value) return
+  if (noticeQueue.value.length === 0) return
+  
+  const nextNotice = noticeQueue.value.shift()
+  if (!nextNotice) return
+  
+  if (jackpotStore.isDisplayed(nextNotice.id)) {
+    showNextNotice()
+    return
   }
+  
+  currentNotice.value = nextNotice
+  showNotice.value = true
+  
+  if (displayTimer) {
+    clearTimeout(displayTimer)
+  }
+  
+  displayTimer = setTimeout(() => {
+    closeCurrentNotice()
+  }, 8000)
 }
 
 const closeCurrentNotice = () => {
+  if (currentNotice.value) {
+    jackpotStore.markAsDisplayed(currentNotice.value.id)
+    processingIds.value.delete(currentNotice.value.id)
+  }
+  
   showNotice.value = false
   currentNotice.value = null
   
@@ -71,35 +83,40 @@ const closeCurrentNotice = () => {
 const checkNewNotices = () => {
   if (!userStore.isLoggedIn) return
   
-  const newNotices = jackpotStore.notices.filter(
-    n => !displayedIds.value.has(n.id)
-  )
+  const undisplayed = jackpotStore.getUndisplayedNotices()
   
-  if (newNotices.length > 0) {
-    newNotices.forEach(n => {
-      displayedIds.value.add(n.id)
-      noticeQueue.value.push(n)
-    })
-    
-    if (!showNotice.value && noticeQueue.value.length > 0) {
-      showNextNotice()
+  undisplayed.forEach(notice => {
+    if (!processingIds.value.has(notice.id)) {
+      processingIds.value.add(notice.id)
+      noticeQueue.value.push(notice)
     }
+  })
+  
+  if (!showNotice.value && noticeQueue.value.length > 0) {
+    showNextNotice()
   }
 }
 
 onMounted(() => {
   jackpotStore.startPolling()
   checkNewNotices()
+  
+  checkInterval = setInterval(() => {
+    checkNewNotices()
+  }, 2000)
 })
 
 onUnmounted(() => {
   if (displayTimer) {
     clearTimeout(displayTimer)
   }
+  if (checkInterval) {
+    clearInterval(checkInterval)
+  }
   jackpotStore.stopPolling()
 })
 
-watch(() => jackpotStore.notices.length, () => {
+watch(() => jackpotStore.notices.value.length, () => {
   checkNewNotices()
 })
 </script>
