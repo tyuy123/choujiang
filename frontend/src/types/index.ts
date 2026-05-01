@@ -147,3 +147,15 @@ export interface LotteryStats {
     count: number
   }[]
 }
+
+export interface JackpotNotice {
+  id: number
+  user_id: number
+  username: string
+  prize_id: number
+  prize_name: string
+  prize_emoji: string | null
+  lottery_type_name: string | null
+  is_broadcast: boolean
+  created_at: string
+}

@@ -208,3 +208,19 @@ class Commission(Base):
     user = relationship("User", foreign_keys=[user_id], backref="commissions")
     invitee = relationship("User", foreign_keys=[invitee_id])
     order = relationship("Order")
+
+class JackpotNotice(Base):
+    __tablename__ = "jackpot_notices"
+    
+    id = Column(Integer, primary_key=True, index=True)
+    user_id = Column(Integer, ForeignKey("users.id"), nullable=False, index=True)
+    username = Column(String(50), nullable=False)
+    prize_id = Column(Integer, ForeignKey("prizes.id"), nullable=False)
+    prize_name = Column(String(100), nullable=False)
+    prize_emoji = Column(String(10), nullable=True)
+    lottery_type_name = Column(String(100), nullable=True)
+    is_broadcast = Column(Boolean, default=True)
+    created_at = Column(DateTime, default=datetime.utcnow, index=True)
+    
+    user = relationship("User")
+    prize = relationship("Prize")

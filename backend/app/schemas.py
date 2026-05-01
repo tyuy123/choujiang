@@ -387,3 +387,21 @@ class LotteryTypeResponse(LotteryTypeBase):
     
     class Config:
         from_attributes = True
+
+class JackpotNoticeResponse(BaseModel):
+    id: int
+    user_id: int
+    username: str
+    prize_id: int
+    prize_name: str
+    prize_emoji: Optional[str] = None
+    lottery_type_name: Optional[str] = None
+    is_broadcast: bool
+    created_at: datetime
+    
+    class Config:
+        from_attributes = True
+
+class JackpotNoticesResponse(BaseModel):
+    notices: List[JackpotNoticeResponse]
+    latest_id: Optional[int] = None

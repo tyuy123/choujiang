@@ -6,7 +6,7 @@ from app.database import engine, Base, get_db
 from app.models import User, Prize, LotteryType
 from app.auth import get_password_hash
 from app.config import settings
-from app.routers import auth, users, prizes, lottery, system, lottery_types, invite
+from app.routers import auth, users, prizes, lottery, system, lottery_types, invite, jackpot_notice
 from app.routers.system import init_default_configs
 
 Base.metadata.create_all(bind=engine)
@@ -33,6 +33,7 @@ app.include_router(lottery.router, prefix="/api")
 app.include_router(system.router, prefix="/api")
 app.include_router(lottery_types.router, prefix="/api")
 app.include_router(invite.router, prefix="/api")
+app.include_router(jackpot_notice.router)
 
 def init_default_lottery_types(db: Session):
     default_types = [

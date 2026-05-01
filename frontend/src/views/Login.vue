@@ -160,7 +160,7 @@ const handleLogin = async () => {
   const success = await userStore.login(loginData as any)
   
   if (success) {
-    const redirect = route.query.redirect as string || '/lottery'
+    const redirect = route.query.redirect as string || '/lottery-list'
     router.push(redirect)
   } else {
     if (captchaRef.value) {

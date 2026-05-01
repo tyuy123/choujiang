@@ -74,12 +74,12 @@ router.beforeEach(async (to, _from, next) => {
   }
   
   if (to.meta.requiresAdmin && !userStore.isAdmin) {
-    next({ name: 'Lottery' })
+    next({ name: 'LotteryList' })
     return
   }
   
   if (to.meta.guestOnly && userStore.isLoggedIn) {
-    next({ name: 'Lottery' })
+    next({ name: 'LotteryList' })
     return
   }
   

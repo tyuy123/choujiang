@@ -6,7 +6,7 @@ import random
 from datetime import datetime, timedelta
 from pydantic import BaseModel, Field
 from app.database import get_db
-from app.models import User, Prize, LotteryRecord, DiamondTransaction, SystemConfig, Order, LotteryType, OperationLog, JackpotSetting
+from app.models import User, Prize, LotteryRecord, DiamondTransaction, SystemConfig, Order, LotteryType, OperationLog, JackpotSetting, JackpotNotice
 from app.models import TransactionType, OrderStatus, OperationType
 from app.schemas import (
     LotteryResult, LotteryRecordResponse, PaginatedResponse, 
@@ -238,6 +238,19 @@ def spin_lottery(
     
     is_jackpot = check_is_jackpot(db, selected_prize) or is_forced_jackpot
     
+    if is_jackpot:
+        jackpot_notice = JackpotNotice(
+            user_id=current_user.id,
+            username=current_user.username,
+            prize_id=selected_prize.id,
+            prize_name=selected_prize.name,
+            prize_emoji=selected_prize.emoji,
+            lottery_type_name=lottery_type.name if lottery_type else None,
+            is_broadcast=True
+        )
+        db.add(jackpot_notice)
+        db.commit()
+    
     message = f"恭喜获得 {selected_prize.name}！"
     if is_forced_jackpot:
         message = f"🎉 恭喜中大奖！获得 {selected_prize.name}！"
@@ -352,6 +365,19 @@ def batch_spin_lottery(
     db.refresh(current_user)
     
     if len(jackpot_prizes) > 0:
+        for jackpot_prize in jackpot_prizes:
+            jackpot_notice = JackpotNotice(
+                user_id=current_user.id,
+                username=current_user.username,
+                prize_id=jackpot_prize.prize_id,
+                prize_name=jackpot_prize.prize_name,
+                prize_emoji=jackpot_prize.prize_emoji,
+                lottery_type_name=lottery_type.name if lottery_type else None,
+                is_broadcast=True
+            )
+            db.add(jackpot_notice)
+        db.commit()
+        
         jackpot_names = "、".join([p.prize_name for p in jackpot_prizes])
         message = f"恭喜！在 {count} 次抽奖中获得大奖：{jackpot_names}！"
     else:
