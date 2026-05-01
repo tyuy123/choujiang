@@ -64,11 +64,49 @@ def update_system_config(
     db: Session = Depends(get_db)
 ):
     config = db.query(SystemConfig).filter(SystemConfig.config_key == config_key).first()
+    
     if not config:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="配置不存在"
+        if config_key not in CRITICAL_CONFIGS:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="配置不存在"
+            )
+        
+        if not current_user.is_super_admin:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="该配置为系统关键配置，只有超级管理员可以创建或修改"
+            )
+        
+        config_type = "decimal" if config_key == "commission.rate" else "string"
+        description = "佣金比例（0-1之间的小数，例如0.05表示5%），只有超级管理员可以修改" if config_key == "commission.rate" else ""
+        
+        config = SystemConfig(
+            config_key=config_key,
+            config_value=update_data.config_value,
+            config_type=config_type,
+            description=description,
+            is_editable=True
         )
+        db.add(config)
+        db.flush()
+        
+        log = OperationLog(
+            admin_id=current_user.id,
+            admin_username=current_user.username,
+            operation_type=OperationType.CREATE,
+            target_type="system_config",
+            target_id=config.id,
+            target_name=config_key,
+            new_value=update_data.config_value,
+            description=f"创建系统配置: {config_key}",
+            ip_address=request.client.host if request.client else None
+        )
+        db.add(log)
+        db.commit()
+        db.refresh(config)
+        
+        return SystemConfigResponse.from_orm(config)
     
     if not config.is_editable:
         raise HTTPException(

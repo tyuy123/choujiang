@@ -1983,8 +1983,13 @@ const fetchCommissionRate = async () => {
   try {
     const response = await api.get('/system/configs/commission.rate')
     commissionRate.value = response.data.config_value
-  } catch (err) {
-    console.error('Failed to fetch commission rate:', err)
+  } catch (err: any) {
+    if (err.response?.status === 404) {
+      commissionRate.value = '0.00'
+    } else {
+      console.error('Failed to fetch commission rate:', err)
+      commissionRate.value = '0.00'
+    }
   }
 }
 
