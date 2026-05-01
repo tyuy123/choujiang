@@ -177,20 +177,21 @@
                 <td>
                   <div class="action-buttons">
                     <button 
-                      v-if="editingUserId === user.id"
+                      v-if="editingUserId === user.id && canManageUser(user)"
                       class="action-btn save"
                       @click="saveUserPoints(user.id)"
                     >
                       保存
                     </button>
                     <button 
-                      v-else
+                      v-else-if="canManageUser(user)"
                       class="action-btn edit"
                       @click="startEditDiamonds(user)"
                     >
                       编辑钻石
                     </button>
                     <button 
+                      v-if="canManageUser(user)"
                       class="action-btn toggle"
                       @click="toggleUserStatus(user)"
                     >
@@ -1268,6 +1269,19 @@ const isCriticalConfig = (configKey: string) => {
 const canEditConfig = (config: SystemConfig) => {
   if (!config.is_editable) return false
   if (isCriticalConfig(config.config_key) && !userStore.isSuperAdmin) return false
+  return true
+}
+
+const canManageUser = (targetUser: User) => {
+  if (userStore.isSuperAdmin) {
+    return true
+  }
+  if (targetUser.is_super_admin) {
+    return false
+  }
+  if (targetUser.is_admin) {
+    return false
+  }
   return true
 }
 

@@ -107,7 +107,25 @@ def update_user(
             detail="用户不存在"
         )
     
+    if not current_user.is_super_admin:
+        if user.is_super_admin:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="无权操作超级管理员账户"
+            )
+        if user.is_admin:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="无权操作其他管理员账户"
+            )
+    
     update_dict = update_data.model_dump(exclude_unset=True)
+    
+    if 'is_admin' in update_dict and not current_user.is_super_admin:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="只有超级管理员可以修改用户的管理员状态"
+        )
     
     if 'username' in update_dict and update_dict['username'] != user.username:
         existing_user = db.query(User).filter(

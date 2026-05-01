@@ -473,6 +473,18 @@ def update_user_diamonds(
             detail="用户不存在"
         )
     
+    if not current_user.is_super_admin:
+        if user.is_super_admin:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="无权操作超级管理员账户"
+            )
+        if user.is_admin:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="无权操作其他管理员账户"
+            )
+    
     if data.amount == 0:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
@@ -559,6 +571,14 @@ def batch_update_users(
             continue
         
         user = user_map[user_id]
+        
+        if not current_user.is_super_admin:
+            if user.is_super_admin:
+                errors.append(f"无权操作超级管理员账户 {user.username}")
+                continue
+            if user.is_admin:
+                errors.append(f"无权操作其他管理员账户 {user.username}")
+                continue
         
         old_values = {}
         new_values = {}
