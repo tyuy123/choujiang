@@ -270,13 +270,21 @@ class SystemConfigResponse(BaseModel):
     description: Optional[str]
     is_editable: bool
     created_at: datetime
-    updated_at: datetime
+    updated_at: Optional[datetime] = None
     
     class Config:
         from_attributes = True
 
 class SystemConfigUpdate(BaseModel):
     config_value: str = Field(..., min_length=1)
+    
+    @validator('config_value', pre=True)
+    def convert_to_string(cls, v):
+        if v is None:
+            raise ValueError('config_value 不能为空')
+        if isinstance(v, (int, float)):
+            return str(v)
+        return v
 
 class Token(BaseModel):
     access_token: str

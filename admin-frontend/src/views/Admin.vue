@@ -2008,7 +2008,7 @@ const saveCommissionRate = async () => {
   commissionRateLoading.value = true
   try {
     await api.put('/system/configs/commission.rate', {
-      config_value: commissionRate.value
+      config_value: String(commissionRate.value)
     })
     alert('佣金比例保存成功')
   } catch (err: any) {
