@@ -90,6 +90,15 @@ def init_default_lottery_types(db: Session):
             "cost_per_spin": 1000,
             "is_active": True,
             "sort_order": 6
+        },
+        {
+            "name": "抽奖箱",
+            "type_code": "box",
+            "description": "摇晃抽奖箱，随机抽取一个幸运球，揭晓神秘奖品",
+            "cover_image": None,
+            "cost_per_spin": 1000,
+            "is_active": True,
+            "sort_order": 7
         }
     ]
     

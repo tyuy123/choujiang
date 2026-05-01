@@ -148,6 +148,19 @@
             </div>
           </template>
           
+          <template v-else-if="lotteryType.type_code === 'box'">
+            <div class="box-wrapper">
+              <LotteryBox 
+                ref="boxRef"
+                :prizes="prizes"
+                :is-spinning="boxSpinning"
+                :winning-prize-id="winningPrizeId"
+                @spin-start="handleBoxStart"
+                @spin-end="handleBoxComplete"
+              />
+            </div>
+          </template>
+          
           <template v-else>
             <div class="unsupported-type">
               <span class="type-icon">🎁</span>
@@ -156,7 +169,7 @@
           </template>
         </div>
         
-        <div v-if="lotteryType.type_code !== 'scratch'" class="control-panel">
+        <div v-if="lotteryType.type_code !== 'scratch' && lotteryType.type_code !== 'box'" class="control-panel">
           <div class="spin-buttons">
             <button 
               class="spin-button glow-button"
@@ -208,6 +221,19 @@
           </p>
           <button 
             v-if="userStore.isLoggedIn && userStore.diamonds < spinCost && !scratchSpinning"
+            class="purchase-shortcut glow-button"
+            @click="openPurchaseModal"
+          >
+            💎 钻石不足？立即充值
+          </button>
+        </div>
+        
+        <div v-if="lotteryType.type_code === 'box'" class="box-info">
+          <p class="box-info-text">
+            🎁 点击抽奖箱开始摇晃，随机抽取幸运球，每次消耗 <span class="highlight">{{ spinCost.toLocaleString() }}</span> 钻石
+          </p>
+          <button 
+            v-if="userStore.isLoggedIn && userStore.diamonds < spinCost && !boxSpinning"
             class="purchase-shortcut glow-button"
             @click="openPurchaseModal"
           >
@@ -282,6 +308,7 @@ import LotterySlot from '../components/LotterySlot.vue'
 import LotteryCard from '../components/LotteryCard.vue'
 import LotteryHammer from '../components/LotteryHammer.vue'
 import LotteryScratch from '../components/LotteryScratch.vue'
+import LotteryBox from '../components/LotteryBox.vue'
 import PurchaseDiamondsModal from '../components/PurchaseDiamondsModal.vue'
 import BatchLotteryResult from '../components/BatchLotteryResult.vue'
 import JackpotNotice from '../components/JackpotNotice.vue'
@@ -314,6 +341,8 @@ const currentSpinCount = ref(1)
 const cardRef = ref<InstanceType<typeof LotteryCard> | null>(null)
 const hammerRef = ref<InstanceType<typeof LotteryHammer> | null>(null)
 const scratchSpinning = ref(false)
+const boxRef = ref<InstanceType<typeof LotteryBox> | null>(null)
+const boxSpinning = ref(false)
 
 const showSingleResult = ref(false)
 const showBatchResult = ref(false)
@@ -663,6 +692,59 @@ const handleScratchComplete = (prizeId: number) => {
   }, 500)
 }
 
+const handleBoxStart = async () => {
+  if (!userStore.isLoggedIn) {
+    pendingSpinCount.value = 1
+    showLoginModal.value = true
+    return
+  }
+  
+  const totalCost = spinCost.value
+  
+  if (userStore.diamonds < totalCost) {
+    alert('钻石不足')
+    return
+  }
+  
+  boxSpinning.value = true
+  
+  try {
+    const response = await api.post<LotteryResultType>('/lottery/spin', null, {
+      params: {
+        lottery_type_id: lotteryType.value?.id
+      }
+    })
+    const result = response.data
+    
+    winningPrizeId.value = result.prize_id
+    const prizeIndex = prizes.value.findIndex(p => p.id === result.prize_id)
+    
+    lastWonIndex.value = prizeIndex
+    resultPrize.value = prizes.value[prizeIndex] || null
+    diamondsEarned.value = result.diamonds_earned
+    
+    userStore.updateDiamonds(result.remaining_diamonds)
+    
+  } catch (err: any) {
+    boxSpinning.value = false
+    alert(err.response?.data?.detail || '抽奖失败，请稍后重试')
+  }
+}
+
+const handleBoxComplete = () => {
+  boxSpinning.value = false
+  
+  if (resultPrize.value) {
+    if (checkIsJackpot(resultPrize.value.name)) {
+      showJackpot(userStore.user?.username || '', resultPrize.value.name)
+    }
+  }
+  
+  setTimeout(() => {
+    showSingleResult.value = true
+  }, 500)
+}
+
 const checkIsJackpot = (prizeName: string): boolean => {
   const jackpotPrizes = ["苹果手机", "华为手机", "苹果笔记本电脑", "1000元现金"]
   return jackpotPrizes.includes(prizeName)
@@ -782,6 +864,10 @@ const closeSingleResult = () => {
   
   if (lotteryType.value?.type_code === 'hammer') {
     hammerRef.value?.resetEggs()
+  }
+  
+  if (lotteryType.value?.type_code === 'box') {
+    boxRef.value?.resetGame()
   }
 }
 
