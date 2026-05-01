@@ -116,9 +116,9 @@ onUnmounted(() => {
   jackpotStore.stopPolling()
 })
 
-watch(() => jackpotStore.notices.value.length, () => {
+watch(() => jackpotStore.notices, () => {
   checkNewNotices()
-})
+}, { deep: true })
 </script>
 
 <style scoped>
