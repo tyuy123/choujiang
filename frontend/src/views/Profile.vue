@@ -9,7 +9,7 @@
         <h1 class="logo glow-text">👤 个人中心</h1>
       </div>
       <div class="nav-right">
-        <router-link to="/lottery" class="nav-link">返回抽奖</router-link>
+        <router-link to="/lottery-list" class="nav-link">抽奖列表</router-link>
         <router-link v-if="userStore.isAdmin" to="/admin" class="nav-link">后台管理</router-link>
         <button @click="handleLogout" class="logout-button">退出</button>
       </div>
@@ -18,13 +18,36 @@
     <div class="main-content">
       <div class="profile-card">
         <div class="profile-header">
-          <div class="avatar">
-            <span class="avatar-text">{{ userStore.user?.username?.charAt(0)?.toUpperCase() }}</span>
+          <div class="avatar-container">
+            <div class="avatar">
+              <template v-if="userStore.user?.avatar">
+                <img :src="userStore.user.avatar" alt="头像" class="avatar-img" />
+              </template>
+              <template v-else>
+                <span class="avatar-text">{{ userStore.user?.username?.charAt(0)?.toUpperCase() }}</span>
+              </template>
+            </div>
           </div>
           <div class="profile-info">
-            <h2 class="username">{{ userStore.user?.username }}</h2>
+            <h2 class="username">
+              {{ userStore.user?.nickname || userStore.user?.username }}
+            </h2>
             <p class="phone">📱 {{ userStore.user?.phone }}</p>
+            <div class="user-details">
+              <span v-if="userStore.user?.gender" class="detail-item">
+                {{ genderText }}
+              </span>
+              <span v-if="userStore.user?.age" class="detail-item">
+                {{ userStore.user.age }}岁
+              </span>
+              <span v-if="userStore.user?.province" class="detail-item">
+                {{ userStore.user.province }}
+              </span>
+            </div>
           </div>
+          <button class="edit-button" @click="openEditModal">
+            ✏️ 编辑资料
+          </button>
         </div>
         
         <div class="diamonds-section">
@@ -57,7 +80,7 @@
           </div>
         </div>
         
-        <div v-if="inviter || inviterLoading" class="inviter-section">
+        <div class="inviter-section">
           <h3 class="section-title">🤝 邀请人</h3>
           <div v-if="inviterLoading" class="inviter-loading">
             <span>加载中...</span>
@@ -72,7 +95,17 @@
             </div>
           </div>
           <div v-else class="no-inviter">
-            <span class="no-inviter-text">暂无邀请人</span>
+            <div class="no-inviter-content">
+              <span class="no-inviter-text">暂无邀请人</span>
+              <button 
+                v-if="!userStore.user?.inviter_modified" 
+                class="bind-inviter-btn"
+                @click="openBindInviterModal"
+              >
+                🔗 绑定邀请人
+              </button>
+              <span v-else class="no-inviter-hint">已绑定过邀请人，无法再次绑定</span>
+            </div>
           </div>
         </div>
       </div>
@@ -82,7 +115,7 @@
         
         <div v-if="lotteryRecords.length === 0" class="empty-state">
           <p>暂无抽奖记录</p>
-          <router-link to="/lottery" class="go-lottery">去抽奖</router-link>
+          <router-link to="/lottery-list" class="go-lottery">去抽奖</router-link>
         </div>
         
         <div v-else class="history-list">
@@ -118,15 +151,195 @@
       v-model:visible="showPurchaseModal"
       @success="handlePurchaseSuccess"
     />
+    
+    <div v-if="showEditModal" class="modal-overlay" @click.self="closeEditModal">
+      <div class="modal-content edit-profile-modal">
+        <div class="modal-header">
+          <h3>编辑个人资料</h3>
+          <button class="close-btn" @click="closeEditModal">&times;</button>
+        </div>
+        <div class="modal-body">
+          <div class="form-section">
+            <div class="avatar-upload-section">
+              <div class="avatar-upload-container">
+                <div class="preview-avatar">
+                  <template v-if="formData.avatar">
+                    <img :src="formData.avatar" alt="头像预览" class="preview-avatar-img" />
+                  </template>
+                  <template v-else-if="userStore.user?.avatar">
+                    <img :src="userStore.user.avatar" alt="头像" class="preview-avatar-img" />
+                  </template>
+                  <template v-else>
+                    <span class="preview-avatar-text">{{ userStore.user?.username?.charAt(0)?.toUpperCase() }}</span>
+                  </template>
+                </div>
+                <label class="upload-btn">
+                  <span>📷 更换头像</span>
+                  <input 
+                    type="file" 
+                    accept="image/*" 
+                    style="display: none"
+                    @change="handleAvatarUpload"
+                  />
+                </label>
+              </div>
+            </div>
+            
+            <div class="form-group">
+              <label class="form-label">昵称</label>
+              <input 
+                type="text" 
+                v-model="formData.nickname"
+                class="form-input"
+                placeholder="请输入昵称"
+                maxlength="50"
+              />
+            </div>
+            
+            <div class="form-row">
+              <div class="form-group">
+                <label class="form-label">性别</label>
+                <select v-model="formData.gender" class="form-select">
+                  <option value="">请选择</option>
+                  <option value="male">男</option>
+                  <option value="female">女</option>
+                  <option value="other">保密</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label class="form-label">年龄</label>
+                <input 
+                  type="number" 
+                  v-model.number="formData.age"
+                  class="form-input"
+                  placeholder="请输入年龄"
+                  min="1"
+                  max="150"
+                />
+              </div>
+            </div>
+            
+            <div class="form-group">
+              <label class="form-label">所在地区</label>
+              <div class="region-selects">
+                <select 
+                  v-model="formData.province" 
+                  class="form-select region-select"
+                  @change="onProvinceChange"
+                >
+                  <option value="">请选择省份</option>
+                  <option 
+                    v-for="province in provinceData" 
+                    :key="province.value" 
+                    :value="province.value"
+                  >
+                    {{ province.label }}
+                  </option>
+                </select>
+                <select 
+                  v-model="formData.city" 
+                  class="form-select region-select"
+                  @change="onCityChange"
+                  :disabled="!formData.province"
+                >
+                  <option value="">请选择城市</option>
+                  <option 
+                    v-for="city in cityData" 
+                    :key="city.value" 
+                    :value="city.value"
+                  >
+                    {{ city.label }}
+                  </option>
+                </select>
+                <select 
+                  v-model="formData.district" 
+                  class="form-select region-select"
+                  :disabled="!formData.city"
+                >
+                  <option value="">请选择区县</option>
+                  <option 
+                    v-for="district in districtData" 
+                    :key="district.value" 
+                    :value="district.value"
+                  >
+                    {{ district.label }}
+                  </option>
+                </select>
+              </div>
+            </div>
+            
+            <div class="form-group">
+              <label class="form-label">详细地址</label>
+              <input 
+                type="text" 
+                v-model="formData.address"
+                class="form-input"
+                placeholder="请输入详细地址"
+                maxlength="255"
+              />
+            </div>
+            
+            <div class="form-group">
+              <label class="form-label">个人简介</label>
+              <textarea 
+                v-model="formData.bio"
+                class="form-textarea"
+                placeholder="介绍一下自己吧..."
+                maxlength="500"
+                rows="3"
+              ></textarea>
+              <span class="char-count">{{ formData.bio?.length || 0 }}/500</span>
+            </div>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button class="cancel-btn" @click="closeEditModal">取消</button>
+          <button class="save-btn" @click="saveProfile" :disabled="isSaving">
+            {{ isSaving ? '保存中...' : '保存' }}
+          </button>
+        </div>
+      </div>
+    </div>
+    
+    <div v-if="showBindInviterModal" class="modal-overlay" @click.self="closeBindInviterModal">
+      <div class="modal-content bind-inviter-modal">
+        <div class="modal-header">
+          <h3>绑定邀请人</h3>
+          <button class="close-btn" @click="closeBindInviterModal">&times;</button>
+        </div>
+        <div class="modal-body">
+          <p class="bind-hint">
+            请输入邀请人的邀请码进行绑定（只能绑定一次）
+          </p>
+          <div class="form-group">
+            <label class="form-label">邀请码</label>
+            <input 
+              type="text" 
+              v-model="inviteCodeInput"
+              class="form-input"
+              placeholder="请输入邀请码"
+              maxlength="20"
+            />
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button class="cancel-btn" @click="closeBindInviterModal">取消</button>
+          <button class="save-btn" @click="bindInviter" :disabled="isBinding || !inviteCodeInput">
+            {{ isBinding ? '绑定中...' : '确认绑定' }}
+          </button>
+        </div>
+      </div>
+    </div>
   </div>
 </template>
 
 <script setup lang="ts">
-import { ref, onMounted, computed } from 'vue'
+import { ref, computed, onMounted, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { useUserStore } from '../stores/userStore'
-import { LotteryRecord as LotteryRecordType } from '../types'
+import { LotteryRecord as LotteryRecordType, User } from '../types'
 import PurchaseDiamondsModal from '../components/PurchaseDiamondsModal.vue'
+import { provinceData, getCityData, getDistrictData } from '../data/regionData'
 import api from '../api'
 
 const router = useRouter()
@@ -140,6 +353,27 @@ const showPurchaseModal = ref(false)
 const inviter = ref<{ id: number; username: string } | null>(null)
 const inviterLoading = ref(false)
 
+const showEditModal = ref(false)
+const showBindInviterModal = ref(false)
+const isSaving = ref(false)
+const isBinding = ref(false)
+const inviteCodeInput = ref('')
+
+const formData = ref({
+  nickname: '',
+  age: null as number | null,
+  gender: '',
+  province: '',
+  city: '',
+  district: '',
+  address: '',
+  bio: '',
+  avatar: ''
+})
+
+const cityData = ref<{ value: string; label: string }[]>([])
+const districtData = ref<{ value: string; label: string }[]>([])
+
 const lotteryStats = computed(() => {
   const totalSpins = lotteryRecords.value.length
   const totalDiamondsSpent = lotteryRecords.value.reduce((sum, r) => sum + r.diamonds_spent, 0)
@@ -149,6 +383,14 @@ const lotteryStats = computed(() => {
     totalDiamondsSpent,
     totalDiamondsEarned
   }
+})
+
+const genderText = computed(() => {
+  const gender = userStore.user?.gender
+  if (gender === 'male') return '男'
+  if (gender === 'female') return '女'
+  if (gender === 'other') return '保密'
+  return ''
 })
 
 const getStarStyle = (i: number) => {
@@ -246,9 +488,140 @@ const handleLogout = () => {
   router.push('/login')
 }
 
+const initFormData = () => {
+  const user = userStore.user
+  if (user) {
+    formData.value = {
+      nickname: user.nickname || '',
+      age: user.age || null,
+      gender: user.gender || '',
+      province: user.province || '',
+      city: user.city || '',
+      district: user.district || '',
+      address: user.address || '',
+      bio: user.bio || '',
+      avatar: user.avatar || ''
+    }
+    
+    if (formData.value.province) {
+      cityData.value = getCityData(formData.value.province)
+    }
+    if (formData.value.city) {
+      districtData.value = getDistrictData(formData.value.province, formData.value.city)
+    }
+  }
+}
+
+const openEditModal = () => {
+  initFormData()
+  showEditModal.value = true
+}
+
+const closeEditModal = () => {
+  showEditModal.value = false
+}
+
+const onProvinceChange = () => {
+  formData.value.city = ''
+  formData.value.district = ''
+  cityData.value = getCityData(formData.value.province)
+  districtData.value = []
+}
+
+const onCityChange = () => {
+  formData.value.district = ''
+  districtData.value = getDistrictData(formData.value.province, formData.value.city)
+}
+
+const handleAvatarUpload = (event: Event) => {
+  const target = event.target as HTMLInputElement
+  const file = target.files?.[0]
+  if (!file) return
+  
+  const reader = new FileReader()
+  reader.onload = (e) => {
+    const result = e.target?.result as string
+    formData.value.avatar = result
+  }
+  reader.readAsDataURL(file)
+}
+
+const saveProfile = async () => {
+  isSaving.value = true
+  try {
+    const updateData: Record<string, any> = {}
+    
+    if (formData.value.nickname) updateData.nickname = formData.value.nickname
+    if (formData.value.age !== null && formData.value.age !== undefined) updateData.age = formData.value.age
+    if (formData.value.gender) updateData.gender = formData.value.gender
+    if (formData.value.province) updateData.province = formData.value.province
+    if (formData.value.city) updateData.city = formData.value.city
+    if (formData.value.district) updateData.district = formData.value.district
+    if (formData.value.address) updateData.address = formData.value.address
+    if (formData.value.bio) updateData.bio = formData.value.bio
+    if (formData.value.avatar) updateData.avatar = formData.value.avatar
+    
+    const response = await api.put('/users/profile', updateData)
+    if (response.data) {
+      userStore.updateUserInfo(response.data)
+      alert('保存成功')
+      closeEditModal()
+    }
+  } catch (err: any) {
+    console.error('Failed to save profile:', err)
+    alert(err.response?.data?.detail || '保存失败，请重试')
+  } finally {
+    isSaving.value = false
+  }
+}
+
+const openBindInviterModal = () => {
+  inviteCodeInput.value = ''
+  showBindInviterModal.value = true
+}
+
+const closeBindInviterModal = () => {
+  showBindInviterModal.value = false
+}
+
+const bindInviter = async () => {
+  if (!inviteCodeInput.value.trim()) {
+    alert('请输入邀请码')
+    return
+  }
+  
+  isBinding.value = true
+  try {
+    const response = await api.put('/users/profile/inviter', {
+      invite_code: inviteCodeInput.value.trim()
+    })
+    if (response.data.success) {
+      alert('绑定成功')
+      userStore.updateUserInfo({
+        ...userStore.user!,
+        inviter_modified: true
+      })
+      fetchInviter()
+      closeBindInviterModal()
+    }
+  } catch (err: any) {
+    console.error('Failed to bind inviter:', err)
+    alert(err.response?.data?.detail || '绑定失败，请检查邀请码是否正确')
+  } finally {
+    isBinding.value = false
+  }
+}
+
+watch(() => userStore.user, (newUser) => {
+  if (newUser) {
+    initFormData()
+  }
+}, { deep: true })
+
 onMounted(() => {
   fetchLotteryRecords()
   fetchInviter()
+  initFormData()
 })
 </script>
 
@@ -360,7 +733,7 @@ onMounted(() => {
   border-radius: 20px;
   border: 2px solid rgba(255, 215, 0, 0.3);
   width: 100%;
-  max-width: 500px;
+  max-width: 550px;
 }
 
 .profile-header {
@@ -370,6 +743,11 @@ onMounted(() => {
   margin-bottom: 25px;
   padding-bottom: 25px;
   border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+  position: relative;
+}
+
+.avatar-container {
+  position: relative;
 }
 
 .avatar {
@@ -381,12 +759,23 @@ onMounted(() => {
   justify-content: center;
   align-items: center;
   box-shadow: 0 0 20px rgba(255, 215, 0, 0.4);
+  overflow: hidden;
+}
+
+.avatar-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
 }
 
 .avatar-text {
   font-size: 2.5rem;
   font-weight: bold;
   color: #1a1a2e;
+}
+
+.profile-info {
+  flex: 1;
 }
 
 .profile-info h2 {
@@ -398,6 +787,41 @@ onMounted(() => {
 .profile-info .phone {
   color: #a0a0a0;
   font-size: 0.95rem;
+  margin-bottom: 8px;
+}
+
+.user-details {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.detail-item {
+  padding: 4px 10px;
+  background: rgba(255, 215, 0, 0.1);
+  border-radius: 12px;
+  font-size: 0.85rem;
+  color: #ffd700;
+  border: 1px solid rgba(255, 215, 0, 0.2);
+}
+
+.edit-button {
+  position: absolute;
+  top: 0;
+  right: 0;
+  padding: 8px 16px;
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  color: #fff;
+  border: none;
+  border-radius: 15px;
+  cursor: pointer;
+  font-size: 0.85rem;
+  transition: all 0.3s ease;
+}
+
+.edit-button:hover {
+  transform: scale(1.05);
+  box-shadow: 0 4px 15px rgba(102, 126, 234, 0.4);
 }
 
 .diamonds-section {
@@ -657,14 +1081,302 @@ onMounted(() => {
 
 .no-inviter {
   padding: 20px;
-  text-align: center;
   background: rgba(255, 255, 255, 0.02);
   border-radius: 12px;
+}
+
+.no-inviter-content {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 15px;
 }
 
 .no-inviter-text {
   color: #666;
   font-size: 0.9rem;
+}
+
+.bind-inviter-btn {
+  padding: 8px 20px;
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  color: #fff;
+  border: none;
+  border-radius: 15px;
+  cursor: pointer;
+  font-size: 0.85rem;
+  transition: all 0.3s ease;
+}
+
+.bind-inviter-btn:hover {
+  transform: scale(1.05);
+  box-shadow: 0 4px 15px rgba(102, 126, 234, 0.4);
+}
+
+.no-inviter-hint {
+  color: #555;
+  font-size: 0.8rem;
+}
+
+.modal-overlay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  background: rgba(0, 0, 0, 0.7);
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  z-index: 1000;
+  padding: 20px;
+}
+
+.modal-content {
+  background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);
+  border-radius: 20px;
+  border: 2px solid rgba(255, 215, 0, 0.3);
+  width: 100%;
+  max-width: 500px;
+  max-height: 90vh;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+.edit-profile-modal {
+  max-width: 550px;
+}
+
+.bind-inviter-modal {
+  max-width: 400px;
+}
+
+.modal-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 20px 25px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.modal-header h3 {
+  color: #ffd700;
+  margin: 0;
+  font-size: 1.3rem;
+}
+
+.close-btn {
+  background: transparent;
+  border: none;
+  color: #a0a0a0;
+  font-size: 1.5rem;
+  cursor: pointer;
+  padding: 0;
+  width: 30px;
+  height: 30px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  transition: all 0.3s ease;
+}
+
+.close-btn:hover {
+  background: rgba(255, 255, 255, 0.1);
+  color: #fff;
+}
+
+.modal-body {
+  flex: 1;
+  padding: 25px;
+  overflow-y: auto;
+}
+
+.form-section {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.avatar-upload-section {
+  display: flex;
+  justify-content: center;
+}
+
+.avatar-upload-container {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 15px;
+}
+
+.preview-avatar {
+  width: 100px;
+  height: 100px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #ffd700 0%, #ff8c00 100%);
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  box-shadow: 0 0 20px rgba(255, 215, 0, 0.4);
+  overflow: hidden;
+}
+
+.preview-avatar-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.preview-avatar-text {
+  font-size: 2.5rem;
+  font-weight: bold;
+  color: #1a1a2e;
+}
+
+.upload-btn {
+  padding: 10px 25px;
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  color: #fff;
+  border: none;
+  border-radius: 20px;
+  cursor: pointer;
+  font-size: 0.9rem;
+  transition: all 0.3s ease;
+}
+
+.upload-btn:hover {
+  transform: scale(1.05);
+  box-shadow: 0 4px 15px rgba(102, 126, 234, 0.4);
+}
+
+.form-group {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.form-label {
+  color: #e0e0e0;
+  font-size: 0.95rem;
+  font-weight: 500;
+}
+
+.form-input,
+.form-select,
+.form-textarea {
+  padding: 12px 15px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  border-radius: 10px;
+  color: #fff;
+  font-size: 0.95rem;
+  transition: all 0.3s ease;
+}
+
+.form-input:focus,
+.form-select:focus,
+.form-textarea:focus {
+  outline: none;
+  border-color: rgba(255, 215, 0, 0.5);
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.form-input:disabled,
+.form-select:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.form-select {
+  cursor: pointer;
+}
+
+.form-select option {
+  background: #1a1a2e;
+  color: #fff;
+}
+
+.form-textarea {
+  resize: vertical;
+  min-height: 80px;
+}
+
+.char-count {
+  text-align: right;
+  color: #666;
+  font-size: 0.8rem;
+  margin-top: 5px;
+}
+
+.form-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 15px;
+}
+
+.region-selects {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+}
+
+.region-select {
+  font-size: 0.85rem;
+}
+
+.bind-hint {
+  color: #a0a0a0;
+  font-size: 0.9rem;
+  margin-bottom: 20px;
+  text-align: center;
+  line-height: 1.5;
+}
+
+.modal-footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 15px;
+  padding: 20px 25px;
+  border-top: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.cancel-btn,
+.save-btn {
+  padding: 12px 30px;
+  border-radius: 20px;
+  font-size: 0.95rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.3s ease;
+}
+
+.cancel-btn {
+  background: transparent;
+  color: #a0a0a0;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+}
+
+.cancel-btn:hover {
+  background: rgba(255, 255, 255, 0.05);
+  color: #fff;
+}
+
+.save-btn {
+  background: linear-gradient(135deg, #ffd700 0%, #ff8c00 100%);
+  color: #1a1a2e;
+  border: none;
+}
+
+.save-btn:hover:not(:disabled) {
+  transform: scale(1.05);
+  box-shadow: 0 4px 15px rgba(255, 215, 0, 0.4);
+}
+
+.save-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
 }
 
 @media (max-width: 768px) {
@@ -688,6 +1400,20 @@ onMounted(() => {
     padding: 20px;
   }
   
+  .profile-header {
+    flex-direction: column;
+    text-align: center;
+  }
+  
+  .edit-button {
+    position: relative;
+    margin-top: 10px;
+  }
+  
+  .user-details {
+    justify-content: center;
+  }
+  
   .stats-grid {
     grid-template-columns: 1fr;
   }
@@ -695,6 +1421,18 @@ onMounted(() => {
   .stat-item {
     flex-direction: row;
     justify-content: space-between;
+  }
+  
+  .form-row {
+    grid-template-columns: 1fr;
+  }
+  
+  .region-selects {
+    grid-template-columns: 1fr;
+  }
+  
+  .modal-content {
+    margin: 10px;
   }
 }
 </style>
