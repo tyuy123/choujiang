@@ -13,7 +13,11 @@ from app.schemas import (
     AdminDiamondsUpdate, BatchUserUpdate, UserDetailResponse,
     PaginatedResponse, ApiResponse, UserRechargeStats, RechargeOverview
 )
-from app.auth import get_current_user, get_current_admin_user
+from app.auth import get_current_user, get_current_admin_user, get_current_super_admin_user
+
+CRITICAL_CONFIGS = [
+    "diamonds.exchange_rate",
+]
 import json
 
 router = APIRouter(prefix="/system", tags=["系统管理"])
@@ -69,6 +73,12 @@ def update_system_config(
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="该配置不允许修改"
+        )
+    
+    if config_key in CRITICAL_CONFIGS and not current_user.is_super_admin:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="该配置为系统关键配置，只有超级管理员可以修改"
         )
     
     old_value = config.config_value
@@ -531,6 +541,12 @@ def batch_update_users(
             detail="至少需要指定一个更新字段"
         )
     
+    if data.is_admin is not None and not current_user.is_super_admin:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="只有超级管理员可以修改用户的管理员状态"
+        )
+    
     users = db.query(User).filter(User.id.in_(data.user_ids)).all()
     user_map = {u.id: u for u in users}
     
@@ -555,6 +571,9 @@ def batch_update_users(
         if data.is_admin is not None:
             if user.id == current_user.id:
                 errors.append(f"不能修改自己的管理员状态")
+                continue
+            if user.is_super_admin:
+                errors.append(f"不能修改超级管理员 {user.username} 的状态")
                 continue
             old_values["is_admin"] = user.is_admin
             new_values["is_admin"] = data.is_admin

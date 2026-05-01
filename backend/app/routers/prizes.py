@@ -4,7 +4,7 @@ from typing import Optional, List
 from app.database import get_db
 from app.models import User, Prize
 from app.schemas import PrizeCreate, PrizeUpdate, PrizeResponse
-from app.auth import get_current_user, get_current_admin_user
+from app.auth import get_current_user, get_current_admin_user, get_current_super_admin_user
 
 router = APIRouter(prefix="/prizes", tags=["奖品"])
 
@@ -80,7 +80,7 @@ def update_prize(
 @router.delete("/{prize_id}", status_code=status.HTTP_204_NO_CONTENT)
 def delete_prize(
     prize_id: int,
-    current_user: User = Depends(get_current_admin_user),
+    current_user: User = Depends(get_current_super_admin_user),
     db: Session = Depends(get_db)
 ):
     prize = db.query(Prize).filter(Prize.id == prize_id).first()

@@ -4,7 +4,7 @@ from typing import Optional
 from app.database import get_db
 from app.models import User
 from app.schemas import UserResponse, UserUpdate, PaginatedResponse
-from app.auth import get_current_user, get_current_admin_user
+from app.auth import get_current_user, get_current_admin_user, get_current_super_admin_user
 
 router = APIRouter(prefix="/users", tags=["用户"])
 
@@ -141,7 +141,7 @@ def update_user(
 @router.delete("/{user_id}", status_code=status.HTTP_204_NO_CONTENT)
 def delete_user(
     user_id: int,
-    current_user: User = Depends(get_current_admin_user),
+    current_user: User = Depends(get_current_super_admin_user),
     db: Session = Depends(get_db)
 ):
     if user_id == current_user.id:
@@ -155,6 +155,12 @@ def delete_user(
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="用户不存在"
+        )
+    
+    if user.is_super_admin:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="不能删除超级管理员账户"
         )
     
     db.delete(user)

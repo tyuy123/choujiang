@@ -197,7 +197,7 @@
                       {{ user.is_active ? '禁用' : '启用' }}
                     </button>
                     <button 
-                      v-if="user.id !== userStore.user?.id"
+                      v-if="user.id !== userStore.user?.id && userStore.isSuperAdmin"
                       class="action-btn admin-toggle"
                       @click="toggleUserAdmin(user)"
                     >
@@ -287,6 +287,7 @@
                       {{ prize.is_active ? '禁用' : '启用' }}
                     </button>
                     <button 
+                      v-if="userStore.isSuperAdmin"
                       class="action-btn delete"
                       @click="confirmDeletePrize(prize)"
                     >
@@ -836,11 +837,11 @@
                     <template v-else>
                       <button 
                         class="action-btn edit" 
-                        :disabled="!config.is_editable"
-                        :class="{ disabled: !config.is_editable }"
+                        :disabled="!canEditConfig(config)"
+                        :class="{ disabled: !canEditConfig(config) }"
                         @click="startEditConfig(config)"
                       >
-                        {{ config.is_editable ? '编辑' : '只读' }}
+                        {{ canEditConfig(config) ? '编辑' : (isCriticalConfig(config.config_key) ? '关键配置' : '只读') }}
                       </button>
                     </template>
                   </div>
@@ -1255,6 +1256,20 @@ import api from '../api'
 
 const router = useRouter()
 const userStore = useUserStore()
+
+const CRITICAL_CONFIGS = [
+  'diamonds.exchange_rate',
+]
+
+const isCriticalConfig = (configKey: string) => {
+  return CRITICAL_CONFIGS.includes(configKey)
+}
+
+const canEditConfig = (config: SystemConfig) => {
+  if (!config.is_editable) return false
+  if (isCriticalConfig(config.config_key) && !userStore.isSuperAdmin) return false
+  return true
+}
 
 const activeTab = ref<'stats' | 'users' | 'prizes' | 'records' | 'recharge' | 'lottery-types' | 'configs' | 'grant-jackpot' | 'admin-users'>('stats')
 
@@ -1739,6 +1754,10 @@ const fetchConfigs = async () => {
 const startEditConfig = (config: SystemConfig) => {
   if (!config.is_editable) {
     alert('该配置不允许修改')
+    return
+  }
+  if (isCriticalConfig(config.config_key) && !userStore.isSuperAdmin) {
+    alert('该配置为系统关键配置，只有超级管理员可以修改')
     return
   }
   editingConfigId.value = config.id
