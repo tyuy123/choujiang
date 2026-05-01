@@ -5,6 +5,18 @@ export interface User {
   diamonds: number
   is_active: boolean
   is_admin: boolean
+  avatar: string | null
+  nickname: string | null
+  age: number | null
+  gender: string | null
+  province: string | null
+  city: string | null
+  district: string | null
+  address: string | null
+  bio: string | null
+  invite_code: string | null
+  inviter_id: number | null
+  inviter_modified: boolean
   created_at: string
   updated_at: string
 }

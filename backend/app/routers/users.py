@@ -3,8 +3,9 @@ from sqlalchemy.orm import Session
 from typing import Optional
 from app.database import get_db
 from app.models import User
-from app.schemas import UserResponse, UserUpdate, PaginatedResponse
+from app.schemas import UserResponse, UserUpdate, ProfileUpdate, InviterUpdate, PaginatedResponse
 from app.auth import get_current_user, get_current_admin_user, get_current_super_admin_user
+from app.invite_service import InviteCodeService
 
 router = APIRouter(prefix="/users", tags=["用户"])
 
@@ -14,37 +15,67 @@ def get_user_profile(current_user: User = Depends(get_current_user)):
 
 @router.put("/profile", response_model=UserResponse)
 def update_user_profile(
-    update_data: UserUpdate,
+    update_data: ProfileUpdate,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db)
 ):
-    if update_data.username and update_data.username != current_user.username:
-        existing_user = db.query(User).filter(
-            User.username == update_data.username,
-            User.id != current_user.id
-        ).first()
-        if existing_user:
-            raise HTTPException(
-                status_code=status.HTTP_400_BAD_REQUEST,
-                detail="用户名已存在"
-            )
-        current_user.username = update_data.username
+    update_dict = update_data.model_dump(exclude_unset=True)
     
-    if update_data.phone and update_data.phone != current_user.phone:
-        existing_user = db.query(User).filter(
-            User.phone == update_data.phone,
-            User.id != current_user.id
-        ).first()
-        if existing_user:
-            raise HTTPException(
-                status_code=status.HTTP_400_BAD_REQUEST,
-                detail="手机号已被注册"
-            )
-        current_user.phone = update_data.phone
+    for key, value in update_dict.items():
+        if value is not None:
+            setattr(current_user, key, value)
     
     db.commit()
     db.refresh(current_user)
     return current_user
+
+@router.put("/profile/inviter")
+def update_inviter(
+    update_data: InviterUpdate,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db)
+):
+    if current_user.inviter_modified:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="邀请人只能修改一次"
+        )
+    
+    if current_user.inviter_id is not None:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="您已有邀请人"
+        )
+    
+    invite_service = InviteCodeService()
+    inviter = invite_service.get_inviter_by_code(db, update_data.invite_code)
+    
+    if not inviter:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="邀请码无效"
+        )
+    
+    if inviter.id == current_user.id:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="不能填写自己的邀请码"
+        )
+    
+    current_user.inviter_id = inviter.id
+    current_user.inviter_modified = True
+    
+    db.commit()
+    db.refresh(current_user)
+    
+    return {
+        "success": True,
+        "message": "邀请人绑定成功",
+        "data": {
+            "inviter_id": inviter.id,
+            "inviter_username": inviter.username
+        }
+    }
 
 @router.get("/", response_model=PaginatedResponse)
 def get_users(

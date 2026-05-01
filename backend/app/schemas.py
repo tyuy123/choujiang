@@ -63,8 +63,16 @@ class UserResponse(UserBase):
     is_super_admin: bool = False
     avatar: Optional[str] = None
     nickname: Optional[str] = None
+    age: Optional[int] = None
+    gender: Optional[str] = None
+    province: Optional[str] = None
+    city: Optional[str] = None
+    district: Optional[str] = None
+    address: Optional[str] = None
+    bio: Optional[str] = None
     invite_code: Optional[str] = None
     inviter_id: Optional[int] = None
+    inviter_modified: bool = False
     created_at: datetime
     updated_at: datetime
     
@@ -84,6 +92,20 @@ class UserUpdate(BaseModel):
     is_active: Optional[bool] = None
     is_admin: Optional[bool] = None
     nickname: Optional[str] = None
+
+class ProfileUpdate(BaseModel):
+    nickname: Optional[str] = Field(None, min_length=1, max_length=50)
+    age: Optional[int] = Field(None, ge=1, le=150)
+    gender: Optional[str] = Field(None, pattern="^(male|female|other)$")
+    province: Optional[str] = None
+    city: Optional[str] = None
+    district: Optional[str] = None
+    address: Optional[str] = Field(None, max_length=255)
+    bio: Optional[str] = Field(None, max_length=500)
+    avatar: Optional[str] = None
+
+class InviterUpdate(BaseModel):
+    invite_code: str = Field(..., min_length=1, max_length=20, description="邀请码")
 
 class AdminDiamondsUpdate(BaseModel):
     amount: int = Field(..., description="变更数量，正数为增加，负数为减少")
