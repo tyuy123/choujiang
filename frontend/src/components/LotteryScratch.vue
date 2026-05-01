@@ -32,12 +32,7 @@
             v-if="!isScratchLayerHidden(index)" 
             class="scratch-layer"
             @mousedown="startScratch(index, $event)"
-            @mousemove="handleScratch(index, $event)"
-            @mouseup="endScratch"
-            @mouseleave="endScratch"
             @touchstart="handleTouchStart(index, $event)"
-            @touchmove="handleTouchMove(index, $event)"
-            @touchend="endScratch"
           >
             <canvas 
               :ref="el => setCanvasRef(index, el)"
@@ -283,6 +278,30 @@ const startScratch = (index: number, e: MouseEvent) => {
   
   cards.value[index].scratched = true
   selectedIndex.value = index
+  
+  document.addEventListener('mousemove', handleGlobalMouseMove)
+  document.addEventListener('mouseup', handleGlobalMouseUp)
+  document.addEventListener('touchmove', handleGlobalTouchMove, { passive: false })
+  document.addEventListener('touchend', handleGlobalTouchEnd)
+}
+
+const handleGlobalMouseMove = (e: MouseEvent) => {
+  if (!isScratching.value || currentScratchIndex.value < 0) return
+  
+  const canvas = canvases.value[currentScratchIndex.value]
+  if (!canvas) return
+  
+  const ctx = canvas.getContext('2d')
+  if (!ctx) return
+  
+  const pos = getEventPosition(e, canvas)
+  if (pos.x >= 0 && pos.x <= canvas.offsetWidth && pos.y >= 0 && pos.y <= canvas.offsetHeight) {
+    scratchAt(ctx, pos.x, pos.y)
+  }
+}
+
+const handleGlobalMouseUp = () => {
+  endScratch()
 }
 
 const handleTouchStart = (index: number, e: TouchEvent) => {
@@ -295,29 +314,31 @@ const handleTouchStart = (index: number, e: TouchEvent) => {
   startScratch(index, mouseEvent)
 }
 
-const handleScratch = (index: number, e: MouseEvent) => {
-  if (!isScratching.value || currentScratchIndex.value !== index) return
+const handleGlobalTouchMove = (e: TouchEvent) => {
+  e.preventDefault()
+  if (!isScratching.value || currentScratchIndex.value < 0) return
+  if (!e.touches || e.touches.length === 0) return
   
-  const canvas = canvases.value[index]
+  const canvas = canvases.value[currentScratchIndex.value]
   if (!canvas) return
   
   const ctx = canvas.getContext('2d')
   if (!ctx) return
-  
-  const pos = getEventPosition(e, canvas)
-  scratchAt(ctx, pos.x, pos.y)
-}
-
-const handleTouchMove = (index: number, e: TouchEvent) => {
-  e.preventDefault()
-  if (!isScratching.value || currentScratchIndex.value !== index) return
   
   const firstTouch = e.touches[0]
   const mouseEvent = {
     clientX: firstTouch.clientX,
     clientY: firstTouch.clientY
   } as MouseEvent
-  handleScratch(index, mouseEvent)
+  
+  const pos = getEventPosition(mouseEvent, canvas)
+  if (pos.x >= 0 && pos.x <= canvas.offsetWidth && pos.y >= 0 && pos.y <= canvas.offsetHeight) {
+    scratchAt(ctx, pos.x, pos.y)
+  }
+}
+
+const handleGlobalTouchEnd = () => {
+  endScratch()
 }
 
 const scratchAt = (ctx: CanvasRenderingContext2D, x: number, y: number) => {
@@ -369,6 +390,11 @@ const updateScratchPercent = () => {
 }
 
 const endScratch = () => {
+  document.removeEventListener('mousemove', handleGlobalMouseMove)
+  document.removeEventListener('mouseup', handleGlobalMouseUp)
+  document.removeEventListener('touchmove', handleGlobalTouchMove)
+  document.removeEventListener('touchend', handleGlobalTouchEnd)
+  
   if (isScratching.value && cards.value[currentScratchIndex.value]?.scratchPercent >= 50) {
     completeScratch()
   }
@@ -416,12 +442,6 @@ onMounted(() => {
   if (props.prizes.length > 0) {
     initCards()
   }
-  
-  window.addEventListener('resize', () => {
-    nextTick(() => {
-      initCanvases()
-    })
-  })
 })
 
 watch(() => props.prizes, (newPrizes) => {
@@ -604,6 +624,7 @@ watch(() => props.winningPrizeId, (newId) => {
   height: 100%;
   cursor: crosshair;
   transition: opacity 0.5s ease;
+  z-index: 10;
 }
 
 .scratch-layer.hidden {
