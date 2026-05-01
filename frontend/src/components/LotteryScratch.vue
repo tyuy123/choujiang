@@ -106,6 +106,7 @@ const canvases = ref<(HTMLCanvasElement | null)[]>([])
 const isScratching = ref(false)
 const currentScratchIndex = ref(-1)
 const selectedIndex = ref(-1)
+const hasStarted = ref(false)
 const hasScratched = ref(false)
 const showResult = ref(false)
 const revealedIndexes = ref<number[]>([])
@@ -124,7 +125,7 @@ const isRevealed = (index: number) => {
 }
 
 const isCardDisabled = (index: number) => {
-  return (hasScratched.value && selectedIndex.value !== index) || props.isSpinning
+  return (hasStarted.value && selectedIndex.value !== index) || props.isSpinning
 }
 
 const getSparkleStyle = (i: number) => {
@@ -164,6 +165,7 @@ const initCards = () => {
   cards.value = newCards
   canvases.value = new Array(cardCount).fill(null)
   selectedIndex.value = -1
+  hasStarted.value = false
   hasScratched.value = false
   showResult.value = false
   revealedIndexes.value = []
@@ -257,15 +259,17 @@ const getEventPosition = (e: MouseEvent | TouchEvent, canvas: HTMLCanvasElement)
 }
 
 const startScratch = (index: number, e: MouseEvent) => {
-  if (hasScratched.value && selectedIndex.value !== index) return
+  if (hasStarted.value && selectedIndex.value !== index) return
   if (props.isSpinning) return
   
-  if (!hasScratched.value) {
+  if (!hasStarted.value) {
     emit('spin-start')
+    hasStarted.value = true
   }
   
   isScratching.value = true
   currentScratchIndex.value = index
+  selectedIndex.value = index
   
   const canvas = canvases.value[index]
   if (!canvas) return
@@ -277,7 +281,6 @@ const startScratch = (index: number, e: MouseEvent) => {
   scratchAt(ctx, pos.x, pos.y)
   
   cards.value[index].scratched = true
-  selectedIndex.value = index
   
   document.addEventListener('mousemove', handleGlobalMouseMove)
   document.addEventListener('mouseup', handleGlobalMouseUp)
