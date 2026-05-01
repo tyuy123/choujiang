@@ -59,6 +59,10 @@
         <span class="menu-icon">🎊</span>
         <span>设置大奖</span>
       </div>
+      <div class="menu-item" :class="{ active: activeTab === 'promotion' }" @click="activeTab = 'promotion'">
+        <span class="menu-icon">📢</span>
+        <span>推广管理</span>
+      </div>
     </div>
     
     <div class="main-content">
@@ -1071,6 +1075,140 @@
           </button>
         </div>
       </div>
+      
+      <div v-if="activeTab === 'promotion'" class="tab-content">
+        <h2 class="tab-title">📢 推广管理</h2>
+        <p class="tab-subtitle">生成专属邀请链接，邀请用户注册获得推广收益</p>
+        
+        <div class="invite-card">
+          <div class="invite-header">
+            <h3>我的邀请码</h3>
+          </div>
+          <div class="invite-code-section">
+            <div class="invite-code-display">
+              <span class="invite-code">{{ inviteCode || '生成中...' }}</span>
+              <button 
+                v-if="inviteCode" 
+                @click="copyInviteCode" 
+                class="copy-btn small"
+              >
+                复制
+              </button>
+            </div>
+          </div>
+        </div>
+        
+        <div class="invite-card">
+          <div class="invite-header">
+            <h3>邀请链接</h3>
+          </div>
+          <div class="invite-link-section">
+            <div class="invite-link-display">
+              <input 
+                type="text" 
+                :value="inviteLink" 
+                readonly 
+                class="link-input"
+                placeholder="生成中..."
+              />
+              <div class="link-actions">
+                <button 
+                  v-if="inviteLink" 
+                  @click="copyInviteLink" 
+                  class="copy-btn"
+                >
+                  复制链接
+                </button>
+                <button 
+                  v-if="inviteLink" 
+                  @click="showQrCode" 
+                  class="qrcode-btn"
+                >
+                  二维码
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+        
+        <div class="invite-stats">
+          <div class="stat-item">
+            <span class="stat-value">{{ totalInvitees }}</span>
+            <span class="stat-label">邀请用户数</span>
+          </div>
+          <div class="stat-item">
+            <span class="stat-value">{{ activeInvitees }}</span>
+            <span class="stat-label">活跃用户数</span>
+          </div>
+        </div>
+        
+        <div class="invite-list-section">
+          <h3 class="section-title">邀请用户列表</h3>
+          
+          <table v-if="invitees.length > 0" class="data-table">
+            <thead>
+              <tr>
+                <th>ID</th>
+                <th>用户名</th>
+                <th>手机号</th>
+                <th>状态</th>
+                <th>注册时间</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr v-for="invitee in invitees" :key="invitee.id">
+                <td>{{ invitee.id }}</td>
+                <td>{{ invitee.username }}</td>
+                <td>{{ invitee.phone }}</td>
+                <td>
+                  <span class="status-badge" :class="invitee.is_active ? 'active' : 'inactive'">
+                    {{ invitee.is_active ? '正常' : '禁用' }}
+                  </span>
+                </td>
+                <td>{{ formatTime(invitee.created_at) }}</td>
+              </tr>
+            </tbody>
+          </table>
+          
+          <div v-else class="empty-state">
+            暂无邀请用户
+          </div>
+          
+          <div v-if="invitees.length > 0" class="pagination">
+            <button 
+              @click="prevInviteePage" 
+              :disabled="inviteePage <= 1"
+              class="page-btn"
+            >
+              上一页
+            </button>
+            <span class="page-info">第 {{ inviteePage }} 页</span>
+            <button 
+              @click="nextInviteePage"
+              class="page-btn"
+            >
+              下一页
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+    
+    <div v-if="showQrCodeModal" class="modal-overlay" @click="closeQrCodeModal">
+      <div class="modal-content qrcode-modal" @click.stop>
+        <h3 class="modal-title">邀请二维码</h3>
+        <p class="qrcode-hint">扫描二维码即可注册</p>
+        <div class="qrcode-container">
+          <img v-if="qrCodeUrl" :src="qrCodeUrl" alt="邀请二维码" class="qrcode-image" />
+          <div v-else class="qrcode-loading">加载中...</div>
+        </div>
+        <div class="qrcode-info">
+          <p>邀请码: <span class="highlight">{{ inviteCode }}</span></p>
+        </div>
+        <button @click="closeQrCodeModal" class="cancel-btn">
+          关闭
+        </button>
+      </div>
     </div>
     
     <div v-if="showAddPrizeModal || showEditPrizeModal" class="modal-overlay">
@@ -1285,7 +1423,7 @@ const canManageUser = (targetUser: User) => {
   return true
 }
 
-const activeTab = ref<'stats' | 'users' | 'prizes' | 'records' | 'recharge' | 'lottery-types' | 'configs' | 'grant-jackpot' | 'admin-users'>('stats')
+const activeTab = ref<'stats' | 'users' | 'prizes' | 'records' | 'recharge' | 'lottery-types' | 'configs' | 'grant-jackpot' | 'admin-users' | 'promotion'>('stats')
 
 const stats = ref<LotteryStats>({
   total_spins: 0,
@@ -1302,6 +1440,16 @@ const userPage = ref(1)
 const userPageSize = 10
 const editingUserId = ref<number | null>(null)
 const editDiamondsValue = ref(0)
+
+const inviteCode = ref<string>('')
+const inviteLink = ref<string>('')
+const totalInvitees = ref(0)
+const activeInvitees = ref(0)
+const invitees = ref<any[]>([])
+const inviteePage = ref(1)
+const inviteePageSize = ref(10)
+const qrCodeUrl = ref<string>('')
+const showQrCodeModal = ref(false)
 
 const prizes = ref<Prize[]>([])
 const showAddPrizeModal = ref(false)
@@ -1535,6 +1683,85 @@ const prevUserPage = () => {
 const nextUserPage = () => {
   userPage.value++
   fetchUsers()
+}
+
+const fetchInviteStats = async () => {
+  try {
+    const response = await api.get('/invite/stats')
+    if (response.data.success) {
+      inviteCode.value = response.data.data.invite_code
+      inviteLink.value = response.data.data.invite_link
+      totalInvitees.value = response.data.data.total_invitees
+      activeInvitees.value = response.data.data.active_invitees
+    }
+  } catch (err) {
+    console.error('Failed to fetch invite stats:', err)
+  }
+}
+
+const fetchInvitees = async () => {
+  try {
+    const params = {
+      page: inviteePage.value,
+      page_size: inviteePageSize.value
+    }
+    const response = await api.get('/invite/invitees', { params })
+    invitees.value = response.data.data
+  } catch (err) {
+    console.error('Failed to fetch invitees:', err)
+  }
+}
+
+const showQrCode = async () => {
+  try {
+    const response = await api.get('/invite/qrcode', {
+      responseType: 'blob'
+    })
+    const url = URL.createObjectURL(response.data)
+    qrCodeUrl.value = url
+    showQrCodeModal.value = true
+  } catch (err) {
+    console.error('Failed to fetch QR code:', err)
+    alert('获取二维码失败')
+  }
+}
+
+const closeQrCodeModal = () => {
+  showQrCodeModal.value = false
+  if (qrCodeUrl.value) {
+    URL.revokeObjectURL(qrCodeUrl.value)
+    qrCodeUrl.value = ''
+  }
+}
+
+const copyInviteLink = () => {
+  if (!inviteLink.value) return
+  navigator.clipboard.writeText(inviteLink.value).then(() => {
+    alert('链接已复制到剪贴板！')
+  }).catch(() => {
+    alert('复制失败，请手动复制')
+  })
+}
+
+const copyInviteCode = () => {
+  if (!inviteCode.value) return
+  navigator.clipboard.writeText(inviteCode.value).then(() => {
+    alert('邀请码已复制到剪贴板！')
+  }).catch(() => {
+    alert('复制失败，请手动复制')
+  })
+}
+
+const prevInviteePage = () => {
+  if (inviteePage.value > 1) {
+    inviteePage.value--
+    fetchInvitees()
+  }
+}
+
+const nextInviteePage = () => {
+  inviteePage.value++
+  fetchInvitees()
 }
 
 const startEditDiamonds = (user: User) => {
@@ -2097,6 +2324,10 @@ watch(activeTab, (newTab) => {
   if (newTab === 'grant-jackpot') {
     if (prizes.value.length === 0) fetchPrizes()
     if (lotteryTypes.value.length === 0) fetchLotteryTypes()
+  }
+  if (newTab === 'promotion') {
+    fetchInviteStats()
+    fetchInvitees()
   }
 })
 
@@ -3569,6 +3800,216 @@ onMounted(() => {
   .trend-bar {
     width: 20px;
     height: 150px;
+  }
+}
+
+.invite-card {
+  background: linear-gradient(135deg, rgba(255, 215, 0, 0.05) 0%, rgba(255, 139, 0, 0.05) 100%);
+  border: 1px solid rgba(255, 215, 0, 0.2);
+  border-radius: 15px;
+  padding: 20px;
+  margin-bottom: 20px;
+}
+
+.invite-header {
+  margin-bottom: 15px;
+}
+
+.invite-header h3 {
+  color: #ffd700;
+  font-size: 1.1rem;
+  margin: 0;
+}
+
+.invite-code-section {
+  display: flex;
+  justify-content: center;
+}
+
+.invite-code-display {
+  display: flex;
+  align-items: center;
+  gap: 15px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 2px solid rgba(255, 215, 0, 0.3);
+  border-radius: 12px;
+  padding: 15px 30px;
+}
+
+.invite-code {
+  font-family: 'Consolas', 'Monaco', monospace;
+  font-size: 2rem;
+  font-weight: bold;
+  color: #ffd700;
+  letter-spacing: 5px;
+}
+
+.invite-link-section {
+  display: flex;
+  justify-content: center;
+}
+
+.invite-link-display {
+  display: flex;
+  gap: 10px;
+  width: 100%;
+  max-width: 600px;
+}
+
+.link-input {
+  flex: 1;
+  padding: 12px 15px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 10px;
+  color: #e0e0e0;
+  font-size: 0.9rem;
+}
+
+.link-input:disabled {
+  opacity: 0.7;
+}
+
+.link-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.copy-btn {
+  padding: 12px 20px;
+  background: linear-gradient(135deg, #ffd700 0%, #ff8c00 100%);
+  color: #1a1a2e;
+  border: none;
+  border-radius: 10px;
+  font-size: 0.9rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.3s ease;
+}
+
+.copy-btn:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 4px 15px rgba(255, 215, 0, 0.3);
+}
+
+.copy-btn.small {
+  padding: 8px 16px;
+  font-size: 0.85rem;
+}
+
+.qrcode-btn {
+  padding: 12px 20px;
+  background: rgba(102, 126, 234, 0.2);
+  color: #667eea;
+  border: 1px solid rgba(102, 126, 234, 0.3);
+  border-radius: 10px;
+  font-size: 0.9rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.3s ease;
+}
+
+.qrcode-btn:hover {
+  background: rgba(102, 126, 234, 0.3);
+}
+
+.invite-stats {
+  display: flex;
+  gap: 20px;
+  margin-bottom: 30px;
+}
+
+.invite-stats .stat-item {
+  flex: 1;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(255, 255, 255, 0.05);
+  border-radius: 12px;
+  padding: 20px;
+  text-align: center;
+}
+
+.invite-stats .stat-value {
+  display: block;
+  font-size: 2rem;
+  font-weight: bold;
+  color: #ffd700;
+  margin-bottom: 5px;
+}
+
+.invite-stats .stat-label {
+  display: block;
+  color: #a0a0a0;
+  font-size: 0.9rem;
+}
+
+.invite-list-section {
+  margin-top: 20px;
+}
+
+.qrcode-modal {
+  text-align: center;
+  max-width: 350px !important;
+}
+
+.qrcode-hint {
+  color: #a0a0a0;
+  font-size: 0.9rem;
+  margin-top: -10px;
+  margin-bottom: 20px;
+}
+
+.qrcode-container {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  padding: 20px;
+  background: rgba(255, 255, 255, 0.05);
+  border-radius: 15px;
+  margin-bottom: 15px;
+}
+
+.qrcode-image {
+  width: 200px;
+  height: 200px;
+  border-radius: 8px;
+}
+
+.qrcode-loading {
+  color: #a0a0a0;
+  padding: 40px;
+}
+
+.qrcode-info {
+  margin-bottom: 20px;
+}
+
+.qrcode-info p {
+  color: #e0e0e0;
+  margin: 0;
+}
+
+.qrcode-info .highlight {
+  color: #ffd700;
+  font-weight: bold;
+  font-family: 'Consolas', 'Monaco', monospace;
+  font-size: 1.2rem;
+}
+
+@media (max-width: 768px) {
+  .invite-stats {
+    flex-direction: column;
+  }
+  
+  .invite-link-display {
+    flex-direction: column;
+  }
+  
+  .link-actions {
+    justify-content: stretch;
+  }
+  
+  .link-actions button {
+    flex: 1;
   }
 }
 </style>

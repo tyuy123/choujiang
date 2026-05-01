@@ -63,6 +63,17 @@
         </div>
         
         <div class="form-group">
+          <label class="form-label" for="inviteCode">邀请码 <span class="optional">（选填）</span></label>
+          <input 
+            id="inviteCode"
+            v-model="formData.invite_code"
+            type="text"
+            class="form-input"
+            placeholder="如有邀请码请输入"
+          />
+        </div>
+        
+        <div class="form-group">
           <label class="form-label">验证码</label>
           <CaptchaInput 
             ref="captchaRef"
@@ -104,19 +115,21 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed } from 'vue'
-import { useRouter } from 'vue-router'
+import { ref, computed, onMounted } from 'vue'
+import { useRouter, useRoute } from 'vue-router'
 import { useUserStore } from '../stores/userStore'
 import CaptchaInput from '../components/CaptchaInput.vue'
 
 const router = useRouter()
+const route = useRoute()
 const userStore = useUserStore()
 
 const formData = ref({
   username: '',
   phone: '',
   password: '',
-  confirmPassword: ''
+  confirmPassword: '',
+  invite_code: ''
 })
 
 const captchaId = ref('')
@@ -173,6 +186,13 @@ const validatePassword = () => {
   return true
 }
 
+onMounted(() => {
+  const inviteCode = route.query.invite_code as string
+  if (inviteCode) {
+    formData.value.invite_code = inviteCode
+  }
+})
+
 const handleRegister = async () => {
   phoneError.value = ''
   passwordError.value = ''
@@ -187,6 +207,10 @@ const handleRegister = async () => {
     password: formData.value.password,
     captcha_id: captchaId.value,
     captcha_code: captchaCode.value
+  }
+  
+  if (formData.value.invite_code) {
+    (registerData as any).invite_code = formData.value.invite_code
   }
   
   const success = await userStore.register(registerData)
@@ -321,6 +345,11 @@ const handleRegister = async () => {
   color: #ff6b6b;
   font-size: 0.85rem;
   margin-top: 5px;
+}
+
+.optional {
+  color: #888;
+  font-weight: normal;
 }
 
 .error-message {

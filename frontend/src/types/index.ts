@@ -128,6 +128,7 @@ export interface RegisterRequest {
   password: string
   captcha_id: string
   captcha_code: string
+  invite_code?: string
 }
 
 export interface TokenResponse {

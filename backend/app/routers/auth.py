@@ -9,6 +9,7 @@ from app.schemas import UserCreate, UserLogin, UserResponse, Token
 from app.auth import verify_password, get_password_hash, create_access_token, get_current_user
 from app.config import settings
 from app.captcha_service import captcha_service
+from app.invite_service import invite_code_service
 
 router = APIRouter(prefix="/auth", tags=["认证"])
 
@@ -50,17 +51,30 @@ def register(user_data: UserCreate, db: Session = Depends(get_db)):
                 detail="手机号已被注册"
             )
     
+    inviter = None
+    if user_data.invite_code:
+        inviter = invite_code_service.get_inviter_by_code(db, user_data.invite_code)
+        if not inviter:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="邀请码无效"
+            )
+    
     new_user = User(
         username=user_data.username,
         phone=user_data.phone,
         password_hash=get_password_hash(user_data.password),
         diamonds=10000,
         is_active=True,
-        is_admin=False
+        is_admin=False,
+        inviter_id=inviter.id if inviter else None
     )
     
     db.add(new_user)
     db.commit()
+    db.refresh(new_user)
+    
+    invite_code_service.get_or_create_code(db, new_user)
     db.refresh(new_user)
     
     return new_user

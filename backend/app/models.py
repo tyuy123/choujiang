@@ -44,12 +44,15 @@ class User(Base):
     is_super_admin = Column(Boolean, default=False)
     avatar = Column(String(255), nullable=True)
     nickname = Column(String(50), nullable=True)
+    invite_code = Column(String(20), unique=True, index=True, nullable=True)
+    inviter_id = Column(Integer, ForeignKey("users.id"), nullable=True, index=True)
     created_at = Column(DateTime, default=datetime.utcnow)
     updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
     
     lottery_records = relationship("LotteryRecord", back_populates="user")
     diamond_transactions = relationship("DiamondTransaction", back_populates="user")
     orders = relationship("Order", back_populates="user")
+    inviter = relationship("User", remote_side=[id], backref="invitees")
 
 class Prize(Base):
     __tablename__ = "prizes"

@@ -10,3 +10,4 @@ pydantic-settings==2.1.0
 python-dotenv==1.0.0
 captcha==0.4
 Pillow==10.2.0
+qrcode==7.4.2

@@ -46,6 +46,7 @@ class UserCreate(UserBase):
     password: str = Field(..., min_length=6, max_length=100)
     captcha_id: str = Field(..., description="验证码ID")
     captcha_code: str = Field(..., description="用户输入的验证码")
+    invite_code: Optional[str] = Field(None, description="邀请码（选填）")
 
 class UserLogin(BaseModel):
     username: Optional[str] = None
@@ -62,6 +63,8 @@ class UserResponse(UserBase):
     is_super_admin: bool = False
     avatar: Optional[str] = None
     nickname: Optional[str] = None
+    invite_code: Optional[str] = None
+    inviter_id: Optional[int] = None
     created_at: datetime
     updated_at: datetime
     
