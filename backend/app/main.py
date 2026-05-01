@@ -80,6 +80,15 @@ def init_default_lottery_types(db: Session):
             "cost_per_spin": 1000,
             "is_active": True,
             "sort_order": 5
+        },
+        {
+            "name": "刮刮乐",
+            "type_code": "scratch",
+            "description": "模拟真实刮刮卡效果，用鼠标或手指涂抹刮开覆盖层",
+            "cover_image": None,
+            "cost_per_spin": 1000,
+            "is_active": True,
+            "sort_order": 6
         }
     ]
     
