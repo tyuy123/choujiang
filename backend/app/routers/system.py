@@ -217,6 +217,113 @@ def get_orders(
         data=results
     )
 
+@router.get("/orders/{order_id}")
+def get_order_detail(
+    order_id: int,
+    current_user: User = Depends(get_current_admin_user),
+    db: Session = Depends(get_db)
+):
+    order = db.query(Order).filter(Order.id == order_id).first()
+    if not order:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="订单不存在"
+        )
+    
+    user = db.query(User).filter(User.id == order.user_id).first()
+    
+    order_data = OrderResponse.from_orm(order)
+    order_data.username = user.username if user else None
+    
+    return {
+        "success": True,
+        "data": order_data
+    }
+
+class RefundOrderRequest(BaseModel):
+    reason: str = ""
+
+@router.post("/orders/{order_id}/refund")
+def refund_order(
+    order_id: int,
+    request: Request,
+    refund_request: RefundOrderRequest = RefundOrderRequest(),
+    current_user: User = Depends(get_current_admin_user),
+    db: Session = Depends(get_db)
+):
+    order = db.query(Order).filter(Order.id == order_id).first()
+    if not order:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="订单不存在"
+        )
+    
+    if order.status != OrderStatus.PAID:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"无法退款：订单状态为 {order.status.value}，仅支持对已支付订单进行退款"
+        )
+    
+    user = db.query(User).filter(User.id == order.user_id).first()
+    if not user:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="订单所属用户不存在"
+        )
+    
+    if user.diamonds < order.diamonds:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"用户钻石余额不足，无法退款。用户当前钻石：{user.diamonds}，需要扣除：{order.diamonds}"
+        )
+    
+    balance_before = user.diamonds
+    user.diamonds -= order.diamonds
+    
+    refund_transaction = DiamondTransaction(
+        user_id=user.id,
+        transaction_type=TransactionType.REFUND,
+        amount=order.diamonds,
+        balance_before=balance_before,
+        balance_after=user.diamonds,
+        description=f"订单退款：{order.order_no}，金额：{order.amount_yuan}元，退回钻石：{order.diamonds}",
+        related_type="order",
+        related_id=order.id
+    )
+    db.add(refund_transaction)
+    
+    order.status = OrderStatus.REFUNDED
+    order.cancelled_at = datetime.utcnow()
+    
+    log = OperationLog(
+        admin_id=current_user.id,
+        admin_username=current_user.username,
+        operation_type=OperationType.OTHER,
+        target_type="order",
+        target_id=order.id,
+        target_name=order.order_no,
+        old_value=f"状态: paid, 用户钻石: {balance_before}",
+        new_value=f"状态: refunded, 用户钻石: {user.diamonds}",
+        description=f"订单退款，金额：{order.amount_yuan}元，退回钻石：{order.diamonds}。原因：{refund_request.reason or '无'}",
+        ip_address=request.client.host if request.client else None
+    )
+    db.add(log)
+    
+    db.commit()
+    
+    return {
+        "success": True,
+        "message": "退款成功",
+        "data": {
+            "order_id": order.id,
+            "order_no": order.order_no,
+            "amount_yuan": order.amount_yuan,
+            "refunded_diamonds": order.diamonds,
+            "user_diamonds_before": balance_before,
+            "user_diamonds_after": user.diamonds
+        }
+    }
+
 def _get_order_stats_internal(
     db: Session,
     start_date: Optional[str] = None,

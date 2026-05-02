@@ -615,6 +615,7 @@
                   <th>支付方式</th>
                   <th>创建时间</th>
                   <th>支付时间</th>
+                  <th>操作</th>
                 </tr>
               </thead>
               <tbody>
@@ -634,6 +635,23 @@
                   <td>{{ order.payment_method || '-' }}</td>
                   <td>{{ formatTime(order.created_at) }}</td>
                   <td>{{ order.paid_at ? formatTime(order.paid_at) : '-' }}</td>
+                  <td>
+                    <div class="action-buttons">
+                      <button 
+                        class="action-btn view" 
+                        @click="viewOrderDetail(order)"
+                      >
+                        详情
+                      </button>
+                      <button 
+                        v-if="order.status === 'paid'"
+                        class="action-btn refund" 
+                        @click="showRefundConfirm(order)"
+                      >
+                        退款
+                      </button>
+                    </div>
+                  </td>
                 </tr>
               </tbody>
             </table>
@@ -1587,6 +1605,136 @@
         </form>
       </div>
     </div>
+    
+    <div v-if="showOrderDetailModal" class="modal-overlay" @click="hideOrderDetailModal">
+      <div class="modal-content order-detail-modal" @click.stop>
+        <h3 class="modal-title">📋 订单详情</h3>
+        
+        <div v-if="selectedOrder" class="order-detail-content">
+          <div class="detail-section">
+            <h4 class="detail-title">基本信息</h4>
+            <div class="detail-list">
+              <div class="detail-item">
+                <span class="detail-label">订单号:</span>
+                <span class="detail-value order-no">{{ selectedOrder.order_no }}</span>
+              </div>
+              <div class="detail-item">
+                <span class="detail-label">用户ID:</span>
+                <span class="detail-value">{{ selectedOrder.user_id }}</span>
+              </div>
+              <div class="detail-item">
+                <span class="detail-label">用户名:</span>
+                <span class="detail-value">{{ selectedOrder.username || '-' }}</span>
+              </div>
+            </div>
+          </div>
+          
+          <div class="detail-section">
+            <h4 class="detail-title">订单信息</h4>
+            <div class="detail-list">
+              <div class="detail-item">
+                <span class="detail-label">订单金额:</span>
+                <span class="detail-value amount-positive">¥{{ selectedOrder.amount_yuan.toLocaleString() }}</span>
+              </div>
+              <div class="detail-item">
+                <span class="detail-label">获得钻石:</span>
+                <span class="detail-value">💎 {{ selectedOrder.diamonds.toLocaleString() }}</span>
+              </div>
+              <div class="detail-item">
+                <span class="detail-label">订单状态:</span>
+                <span class="status-badge" :class="getOrderStatusClass(selectedOrder.status)">
+                  {{ getOrderStatusText(selectedOrder.status) }}
+                </span>
+              </div>
+              <div class="detail-item">
+                <span class="detail-label">支付方式:</span>
+                <span class="detail-value">{{ selectedOrder.payment_method || '-' }}</span>
+              </div>
+              <div class="detail-item">
+                <span class="detail-label">交易ID:</span>
+                <span class="detail-value">{{ selectedOrder.transaction_id || '-' }}</span>
+              </div>
+            </div>
+          </div>
+          
+          <div class="detail-section">
+            <h4 class="detail-title">时间信息</h4>
+            <div class="detail-list">
+              <div class="detail-item">
+                <span class="detail-label">创建时间:</span>
+                <span class="detail-value">{{ formatTime(selectedOrder.created_at) }}</span>
+              </div>
+              <div class="detail-item" v-if="selectedOrder.paid_at">
+                <span class="detail-label">支付时间:</span>
+                <span class="detail-value">{{ formatTime(selectedOrder.paid_at) }}</span>
+              </div>
+              <div class="detail-item" v-if="selectedOrder.cancelled_at">
+                <span class="detail-label">取消/退款时间:</span>
+                <span class="detail-value">{{ formatTime(selectedOrder.cancelled_at) }}</span>
+              </div>
+              <div class="detail-item">
+                <span class="detail-label">更新时间:</span>
+                <span class="detail-value">{{ formatTime(selectedOrder.updated_at) }}</span>
+              </div>
+            </div>
+          </div>
+        </div>
+        
+        <div class="modal-actions">
+          <button v-if="selectedOrder?.status === 'paid'" type="button" class="action-btn refund" @click="() => { hideOrderDetailModal(); showRefundConfirm(selectedOrder!); }">
+            申请退款
+          </button>
+          <button type="button" class="cancel-btn" @click="hideOrderDetailModal">
+            关闭
+          </button>
+        </div>
+      </div>
+    </div>
+    
+    <div v-if="showRefundConfirmModal" class="modal-overlay" @click="hideRefundConfirmModal">
+      <div class="modal-content refund-modal" @click.stop>
+        <h3 class="modal-title">⚠️ 确认退款</h3>
+        
+        <div v-if="selectedOrder" class="refund-warning">
+          <p class="warning-text">退款后将从用户账户中扣除相应的钻石，请谨慎操作！</p>
+          
+          <div class="refund-info">
+            <div class="info-row">
+              <span class="info-label">订单号:</span>
+              <span class="info-value order-no">{{ selectedOrder.order_no }}</span>
+            </div>
+            <div class="info-row">
+              <span class="info-label">订单金额:</span>
+              <span class="info-value amount-positive">¥{{ selectedOrder.amount_yuan.toLocaleString() }}</span>
+            </div>
+            <div class="info-row">
+              <span class="info-label">需扣除钻石:</span>
+              <span class="info-value refund-highlight">💎 {{ selectedOrder.diamonds.toLocaleString() }}</span>
+            </div>
+          </div>
+        </div>
+        
+        <div class="form-group">
+          <label class="form-label">退款原因 (可选)</label>
+          <textarea 
+            v-model="refundReason"
+            class="form-textarea"
+            placeholder="请输入退款原因..."
+            rows="3"
+          ></textarea>
+        </div>
+        
+        <div class="modal-actions">
+          <button type="button" class="submit-btn danger" @click="handleRefund" :disabled="isRefunding">
+            <span v-if="!isRefunding">确认退款</span>
+            <span v-else>退款中...</span>
+          </button>
+          <button type="button" class="cancel-btn" @click="hideRefundConfirmModal">
+            取消
+          </button>
+        </div>
+      </div>
+    </div>
   </div>
 </template>
 
@@ -1772,6 +1920,56 @@ const rechargeOrderTotal = ref(0)
 const rechargeOrderStatus = ref<string>('')
 const filteredUserId = ref<number | null>(null)
 const filteredUserName = ref<string>('')
+
+const selectedOrder = ref<Order | null>(null)
+const showOrderDetailModal = ref(false)
+const showRefundConfirmModal = ref(false)
+const refundReason = ref('')
+const isRefunding = ref(false)
+
+const viewOrderDetail = (order: Order) => {
+  selectedOrder.value = order
+  showOrderDetailModal.value = true
+}
+
+const showRefundConfirm = (order: Order) => {
+  selectedOrder.value = order
+  refundReason.value = ''
+  showRefundConfirmModal.value = true
+}
+
+const hideOrderDetailModal = () => {
+  showOrderDetailModal.value = false
+  selectedOrder.value = null
+}
+
+const hideRefundConfirmModal = () => {
+  showRefundConfirmModal.value = false
+  selectedOrder.value = null
+  refundReason.value = ''
+}
+
+const handleRefund = async () => {
+  if (!selectedOrder.value) return
+  
+  isRefunding.value = true
+  
+  try {
+    const response = await api.post(`/system/orders/${selectedOrder.value.id}/refund`, {
+      reason: refundReason.value
+    })
+    
+    if (response.data.success) {
+      alert('退款成功！已从用户账户扣除相应钻石')
+      hideRefundConfirmModal()
+      fetchRechargeOrders()
+    }
+  } catch (err: any) {
+    alert(err.response?.data?.detail || '退款失败')
+  } finally {
+    isRefunding.value = false
+  }
+}
 
 const searchGrantUsers = () => {
   if (grantSearchDebounceTimer) {
@@ -4606,5 +4804,132 @@ onMounted(() => {
   .rate-input-wrapper .rate-percent {
     width: 100%;
   }
+}
+
+.action-btn.refund {
+  background: rgba(255, 59, 48, 0.1);
+  color: #ff3b30;
+}
+
+.action-btn.refund:hover:not(:disabled) {
+  background: rgba(255, 59, 48, 0.2);
+}
+
+.order-detail-modal {
+  max-width: 500px;
+}
+
+.order-detail-content {
+  max-height: 400px;
+  overflow-y: auto;
+}
+
+.detail-section {
+  margin-bottom: 20px;
+  padding-bottom: 15px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+}
+
+.detail-section:last-child {
+  margin-bottom: 0;
+  padding-bottom: 0;
+  border-bottom: none;
+}
+
+.detail-title {
+  color: #ffd700;
+  font-size: 0.95rem;
+  margin: 0 0 12px 0;
+}
+
+.detail-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.detail-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 8px 0;
+}
+
+.detail-label {
+  color: #a0a0a0;
+  font-size: 0.85rem;
+}
+
+.detail-value {
+  color: #fff;
+  font-size: 0.85rem;
+  font-weight: 500;
+}
+
+.form-textarea {
+  width: 100%;
+  padding: 12px 15px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 2px solid rgba(255, 255, 255, 0.1);
+  border-radius: 10px;
+  color: #fff;
+  font-size: 0.9rem;
+  resize: vertical;
+  min-height: 80px;
+}
+
+.form-textarea:focus {
+  outline: none;
+  border-color: #ffd700;
+  background: rgba(255, 215, 0, 0.05);
+}
+
+.form-textarea::placeholder {
+  color: rgba(255, 255, 255, 0.4);
+}
+
+.refund-modal {
+  max-width: 450px;
+}
+
+.refund-warning {
+  background: rgba(255, 59, 48, 0.1);
+  border: 1px solid rgba(255, 59, 48, 0.3);
+  border-radius: 10px;
+  padding: 15px;
+  margin-bottom: 20px;
+}
+
+.warning-text {
+  color: #ff6b6b;
+  font-size: 0.9rem;
+  margin: 0;
+  text-align: center;
+}
+
+.refund-info {
+  background: rgba(255, 255, 255, 0.02);
+  border-radius: 8px;
+  padding: 12px;
+  margin-top: 12px;
+}
+
+.refund-highlight {
+  color: #ff6b6b !important;
+  font-weight: 600;
+}
+
+.submit-btn.danger {
+  background: linear-gradient(135deg, #ff3b30 0%, #dc2626 100%);
+  color: #fff;
+}
+
+.submit-btn.danger:hover:not(:disabled) {
+  box-shadow: 0 4px 15px rgba(255, 59, 48, 0.3);
+}
+
+.submit-btn.danger:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
 }
 </style>
