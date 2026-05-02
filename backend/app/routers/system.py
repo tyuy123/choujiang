@@ -13,7 +13,7 @@ from app.schemas import (
     AdminDiamondsUpdate, BatchUserUpdate, UserDetailResponse,
     PaginatedResponse, ApiResponse, UserRechargeStats, RechargeOverview,
     GenderStats, AgeStats, AgeGroupStats, RegionStats, LotteryTypeStats,
-    DashboardStats
+    DashboardStats, RefundOrderRequest
 )
 from app.auth import get_current_user, get_current_admin_user, get_current_super_admin_user
 
@@ -239,9 +239,6 @@ def get_order_detail(
         "success": True,
         "data": order_data
     }
-
-class RefundOrderRequest(BaseModel):
-    reason: str = ""
 
 @router.post("/orders/{order_id}/refund")
 def refund_order(

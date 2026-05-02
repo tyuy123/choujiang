@@ -298,6 +298,9 @@ class OrderStats(BaseModel):
     paid_orders: int
     cancelled_orders: int
 
+class RefundOrderRequest(BaseModel):
+    reason: str = ""
+
 class OperationLogResponse(BaseModel):
     id: int
     admin_id: int
