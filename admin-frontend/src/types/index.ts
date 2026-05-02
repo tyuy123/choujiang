@@ -14,6 +14,7 @@ export interface Prize {
   id: number
   name: string
   emoji: string
+  image: string | null
   description: string | null
   probability: number
   quantity: number

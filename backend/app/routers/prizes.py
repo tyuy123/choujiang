@@ -42,11 +42,14 @@ def create_prize(
     new_prize = Prize(
         name=prize_data.name,
         emoji=prize_data.emoji,
+        image=prize_data.image,
         description=prize_data.description,
         probability=prize_data.probability,
         quantity=prize_data.quantity,
         is_active=prize_data.is_active,
-        sort_order=prize_data.sort_order
+        sort_order=prize_data.sort_order,
+        prize_type=prize_data.prize_type,
+        value=prize_data.value
     )
     
     db.add(new_prize)
@@ -104,11 +107,14 @@ def create_multiple_prizes(
         new_prize = Prize(
             name=prize_data.name,
             emoji=prize_data.emoji,
+            image=prize_data.image,
             description=prize_data.description,
             probability=prize_data.probability,
             quantity=prize_data.quantity,
             is_active=prize_data.is_active,
-            sort_order=prize_data.sort_order
+            sort_order=prize_data.sort_order,
+            prize_type=prize_data.prize_type,
+            value=prize_data.value
         )
         db.add(new_prize)
         created_prizes.append(new_prize)

@@ -70,6 +70,7 @@ class Prize(Base):
     id = Column(Integer, primary_key=True, index=True)
     name = Column(String(100), nullable=False)
     emoji = Column(String(10), default="🎁")
+    image = Column(Text, nullable=True)
     description = Column(Text, nullable=True)
     probability = Column(Float, default=0.1)
     quantity = Column(Integer, default=-1)

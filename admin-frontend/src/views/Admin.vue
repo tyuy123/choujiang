@@ -284,7 +284,12 @@
             <tbody>
               <tr v-for="prize in prizes" :key="prize.id">
                 <td>{{ prize.id }}</td>
-                <td><span class="prize-emoji">{{ prize.emoji }}</span></td>
+                <td>
+                  <div class="prize-icon-wrapper">
+                    <img v-if="prize.image" :src="prize.image" :alt="prize.name" class="prize-image" />
+                    <span v-else class="prize-emoji">{{ prize.emoji }}</span>
+                  </div>
+                </td>
                 <td>{{ prize.name }}</td>
                 <td>
                   <span class="diamond-value" :class="{ 'jackpot': prize.value >= 10000 }">
@@ -1416,8 +1421,30 @@
               type="text" 
               class="form-input" 
               placeholder="例如: 📱"
-              required
             />
+          </div>
+          
+          <div class="form-group">
+            <label class="form-label">奖品图片 (优先展示，可选)</label>
+            <div class="image-upload-wrapper">
+              <div v-if="prizeForm.image" class="image-preview">
+                <img :src="prizeForm.image" alt="预览" class="preview-image" />
+                <button type="button" class="remove-image-btn" @click="clearPrizeImage">✕</button>
+              </div>
+              <label v-else class="image-upload-label">
+                <input 
+                  type="file" 
+                  accept="image/*" 
+                  class="image-input"
+                  @change="handlePrizeImageUpload"
+                />
+                <div class="upload-placeholder">
+                  <span class="upload-icon">📷</span>
+                  <span class="upload-text">点击或拖拽上传图片</span>
+                </div>
+              </label>
+            </div>
+            <p class="form-hint">图片会优先展示，没有图片时显示 emoji 图标</p>
           </div>
           
           <div class="form-group">
@@ -1656,6 +1683,7 @@ const editingPrizeId = ref<number | null>(null)
 const prizeForm = ref({
   name: '',
   emoji: '🎁',
+  image: null as string | null,
   probability: 0.1,
   sort_order: 0,
   is_active: true,
@@ -2119,6 +2147,7 @@ const startEditPrize = (prize: Prize) => {
   prizeForm.value = {
     name: prize.name,
     emoji: prize.emoji,
+    image: prize.image,
     probability: prize.probability,
     sort_order: prize.sort_order,
     is_active: prize.is_active,
@@ -2134,11 +2163,28 @@ const closePrizeModal = () => {
   prizeForm.value = {
     name: '',
     emoji: '🎁',
+    image: null,
     probability: 0.1,
     sort_order: 0,
     is_active: true,
     value: 0
   }
+}
+
+const handlePrizeImageUpload = (event: Event) => {
+  const input = event.target as HTMLInputElement
+  const file = input.files?.[0]
+  if (file) {
+    const reader = new FileReader()
+    reader.onload = (e) => {
+      prizeForm.value.image = e.target?.result as string
+    }
+    reader.readAsDataURL(file)
+  }
+}
+
+const clearPrizeImage = () => {
+  prizeForm.value.image = null
 }
 
 const savePrize = async () => {
@@ -3043,6 +3089,20 @@ onMounted(() => {
   font-size: 1.5rem;
 }
 
+.prize-icon-wrapper {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.prize-image {
+  width: 40px;
+  height: 40px;
+  object-fit: cover;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+}
+
 .type-code {
   font-family: 'Consolas', 'Monaco', monospace;
   background: rgba(102, 126, 234, 0.1);
@@ -3243,6 +3303,91 @@ onMounted(() => {
   color: #a0a0a0;
   font-size: 0.85rem;
   margin-top: 5px;
+}
+
+.image-upload-wrapper {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.image-preview {
+  position: relative;
+  display: inline-block;
+  width: 120px;
+  height: 120px;
+}
+
+.preview-image {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: 12px;
+  border: 2px solid rgba(255, 215, 0, 0.3);
+}
+
+.remove-image-btn {
+  position: absolute;
+  top: -8px;
+  right: -8px;
+  width: 24px;
+  height: 24px;
+  background: #ff6b6b;
+  color: white;
+  border: none;
+  border-radius: 50%;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 12px;
+  transition: all 0.3s ease;
+}
+
+.remove-image-btn:hover {
+  background: #ff4757;
+  transform: scale(1.1);
+}
+
+.image-upload-label {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 120px;
+  height: 120px;
+  background: rgba(255, 255, 255, 0.03);
+  border: 2px dashed rgba(255, 255, 255, 0.2);
+  border-radius: 12px;
+  cursor: pointer;
+  transition: all 0.3s ease;
+}
+
+.image-upload-label:hover {
+  border-color: rgba(255, 215, 0, 0.5);
+  background: rgba(255, 215, 0, 0.05);
+}
+
+.image-input {
+  display: none;
+}
+
+.upload-placeholder {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+
+.upload-icon {
+  font-size: 2rem;
+  opacity: 0.6;
+}
+
+.upload-text {
+  color: rgba(255, 255, 255, 0.5);
+  font-size: 0.8rem;
+  text-align: center;
 }
 
 .modal-actions {

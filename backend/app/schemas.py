@@ -119,6 +119,7 @@ class BatchUserUpdate(BaseModel):
 class PrizeBase(BaseModel):
     name: str = Field(..., min_length=1, max_length=100)
     emoji: str = "🎁"
+    image: Optional[str] = None
     description: Optional[str] = None
     probability: float = Field(0.1, ge=0, le=1)
     quantity: int = -1
@@ -133,6 +134,7 @@ class PrizeCreate(PrizeBase):
 class PrizeUpdate(BaseModel):
     name: Optional[str] = Field(None, min_length=1, max_length=100)
     emoji: Optional[str] = None
+    image: Optional[str] = None
     description: Optional[str] = None
     probability: Optional[float] = Field(None, ge=0, le=1)
     quantity: Optional[int] = None
