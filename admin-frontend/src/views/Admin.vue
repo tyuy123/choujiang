@@ -2180,15 +2180,57 @@ const closePrizeModal = () => {
   }
 }
 
-const handlePrizeImageUpload = (event: Event) => {
+const compressImage = (file: File, maxWidth: number = 200, maxHeight: number = 200, quality: number = 0.8): Promise<string> => {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader()
+    reader.onload = (e) => {
+      const img = new Image()
+      img.onload = () => {
+        const canvas = document.createElement('canvas')
+        let width = img.width
+        let height = img.height
+        
+        if (width > maxWidth || height > maxHeight) {
+          const ratio = Math.min(maxWidth / width, maxHeight / height)
+          width = Math.round(width * ratio)
+          height = Math.round(height * ratio)
+        }
+        
+        canvas.width = width
+        canvas.height = height
+        
+        const ctx = canvas.getContext('2d')
+        if (ctx) {
+          ctx.drawImage(img, 0, 0, width, height)
+          const compressedDataUrl = canvas.toDataURL('image/jpeg', quality)
+          resolve(compressedDataUrl)
+        } else {
+          reject(new Error('无法创建 canvas context'))
+        }
+      }
+      img.onerror = reject
+      img.src = e.target?.result as string
+    }
+    reader.onerror = reject
+    reader.readAsDataURL(file)
+  })
+}
+
+const handlePrizeImageUpload = async (event: Event) => {
   const input = event.target as HTMLInputElement
   const file = input.files?.[0]
   if (file) {
-    const reader = new FileReader()
-    reader.onload = (e) => {
-      prizeForm.value.image = e.target?.result as string
+    try {
+      const compressedImage = await compressImage(file, 200, 200, 0.8)
+      prizeForm.value.image = compressedImage
+    } catch (err) {
+      console.error('图片压缩失败:', err)
+      const reader = new FileReader()
+      reader.onload = (e) => {
+        prizeForm.value.image = e.target?.result as string
+      }
+      reader.readAsDataURL(file)
     }
-    reader.readAsDataURL(file)
   }
 }
 
