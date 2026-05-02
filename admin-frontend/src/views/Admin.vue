@@ -18,6 +18,10 @@
     </nav>
     
     <div class="sidebar">
+      <div class="menu-item" :class="{ active: activeTab === 'dashboard' }" @click="activeTab = 'dashboard'">
+        <span class="menu-icon">📈</span>
+        <span>数据概览</span>
+      </div>
       <div class="menu-item" :class="{ active: activeTab === 'stats' }" @click="activeTab = 'stats'">
         <span class="menu-icon">📊</span>
         <span>数据统计</span>
@@ -79,6 +83,10 @@
     </div>
     
     <div class="main-content">
+      <div v-if="activeTab === 'dashboard'" class="tab-content dashboard-tab">
+        <Dashboard />
+      </div>
+      
       <div v-if="activeTab === 'stats'" class="tab-content">
         <h2 class="tab-title">📊 数据统计</h2>
         
@@ -1564,6 +1572,7 @@ import {
   PaginatedResponse, RechargeOverview, UserRechargeStats, TrendStats, Order
 } from '../types'
 import api from '../api'
+import Dashboard from '../components/Dashboard.vue'
 
 const router = useRouter()
 const userStore = useUserStore()
@@ -1596,7 +1605,7 @@ const canManageUser = (targetUser: User) => {
   return true
 }
 
-const activeTab = ref<'stats' | 'users' | 'prizes' | 'records' | 'recharge' | 'lottery-types' | 'configs' | 'grant-jackpot' | 'admin-users' | 'promotion' | 'all-admin-promotion' | 'commission'>('stats')
+const activeTab = ref<'stats' | 'dashboard' | 'users' | 'prizes' | 'records' | 'recharge' | 'lottery-types' | 'configs' | 'grant-jackpot' | 'admin-users' | 'promotion' | 'all-admin-promotion' | 'commission'>('dashboard')
 
 const stats = ref<LotteryStats>({
   total_spins: 0,

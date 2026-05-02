@@ -427,3 +427,48 @@ class JackpotNoticeResponse(BaseModel):
 class JackpotNoticesResponse(BaseModel):
     notices: List[JackpotNoticeResponse]
     latest_id: Optional[int] = None
+
+class GenderStats(BaseModel):
+    male: int
+    female: int
+    other: int
+    unknown: int
+
+class AgeGroupStats(BaseModel):
+    group: str
+    count: int
+
+class AgeStats(BaseModel):
+    age_groups: List[AgeGroupStats]
+
+class ProvinceStats(BaseModel):
+    province: str
+    count: int
+
+class RegionStats(BaseModel):
+    provinces: List[ProvinceStats]
+
+class LotteryTypeStats(BaseModel):
+    lottery_type_id: int
+    lottery_type_name: str
+    type_code: str
+    count: int
+
+class RechargeOverview(BaseModel):
+    total_orders: int
+    total_paid_orders: int
+    total_amount: int
+    total_diamonds: int
+    total_users: int
+    avg_amount_per_user: float
+    avg_amount_per_order: float
+
+class DashboardStats(BaseModel):
+    user_stats: UserStats
+    lottery_stats: Dict[str, Any]
+    order_stats: OrderStats
+    trend_stats: TrendStats
+    gender_stats: GenderStats
+    age_stats: AgeStats
+    region_stats: RegionStats
+    lottery_type_stats: List[LotteryTypeStats]

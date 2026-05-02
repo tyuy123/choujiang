@@ -4,14 +4,16 @@ from sqlalchemy import func, desc, or_
 from typing import Optional, List
 from datetime import datetime, timedelta
 from app.database import get_db
-from app.models import User, Prize, LotteryRecord, OperationLog, SystemConfig, DiamondTransaction, Order
+from app.models import User, Prize, LotteryRecord, OperationLog, SystemConfig, DiamondTransaction, Order, LotteryType
 from app.models import OperationType, OrderStatus, TransactionType
 from app.schemas import (
     OperationLogResponse, SystemConfigResponse, SystemConfigUpdate,
     OrderResponse, OrderStats, DiamondTransactionResponse,
     DailyStats, TrendStats, UserStats, BatchOperationResult,
     AdminDiamondsUpdate, BatchUserUpdate, UserDetailResponse,
-    PaginatedResponse, ApiResponse, UserRechargeStats, RechargeOverview
+    PaginatedResponse, ApiResponse, UserRechargeStats, RechargeOverview,
+    GenderStats, AgeStats, AgeGroupStats, RegionStats, LotteryTypeStats,
+    DashboardStats
 )
 from app.auth import get_current_user, get_current_admin_user, get_current_super_admin_user
 
@@ -741,3 +743,161 @@ def init_default_configs():
             db.add(config)
     
     db.commit()
+
+@router.get("/stats/gender", response_model=GenderStats)
+def get_gender_stats(
+    current_user: User = Depends(get_current_admin_user),
+    db: Session = Depends(get_db)
+):
+    male = db.query(User).filter(User.gender == "male").count()
+    female = db.query(User).filter(User.gender == "female").count()
+    other = db.query(User).filter(User.gender == "other").count()
+    unknown = db.query(User).filter(User.gender == None).count()
+    
+    return GenderStats(
+        male=male,
+        female=female,
+        other=other,
+        unknown=unknown
+    )
+
+@router.get("/stats/age", response_model=AgeStats)
+def get_age_stats(
+    current_user: User = Depends(get_current_admin_user),
+    db: Session = Depends(get_db)
+):
+    age_groups = []
+    
+    age_ranges = [
+        ("0-17", 0, 17),
+        ("18-24", 18, 24),
+        ("25-34", 25, 34),
+        ("35-44", 35, 44),
+        ("45-54", 45, 54),
+        ("55-64", 55, 64),
+        ("65+", 65, None),
+    ]
+    
+    for group_name, min_age, max_age in age_ranges:
+        if max_age is None:
+            count = db.query(User).filter(User.age >= min_age).count()
+        else:
+            count = db.query(User).filter(
+                User.age >= min_age,
+                User.age <= max_age
+            ).count()
+        age_groups.append(AgeGroupStats(group=group_name, count=count))
+    
+    return AgeStats(age_groups=age_groups)
+
+@router.get("/stats/region", response_model=RegionStats)
+def get_region_stats(
+    limit: int = Query(15, ge=1, le=50),
+    current_user: User = Depends(get_current_admin_user),
+    db: Session = Depends(get_db)
+):
+    provinces = db.query(
+        User.province,
+        func.count(User.id).label("count")
+    ).filter(
+        User.province != None,
+        User.province != ""
+    ).group_by(
+        User.province
+    ).order_by(
+        desc("count")
+    ).limit(limit).all()
+    
+    province_stats = []
+    for prov, count in provinces:
+        province_stats.append({
+            "province": prov,
+            "count": count
+        })
+    
+    return RegionStats(provinces=province_stats)
+
+@router.get("/stats/lottery-types")
+def get_lottery_type_stats(
+    current_user: User = Depends(get_current_admin_user),
+    db: Session = Depends(get_db)
+):
+    type_stats = db.query(
+        LotteryRecord.lottery_type_id,
+        func.count(LotteryRecord.id).label("count")
+    ).group_by(
+        LotteryRecord.lottery_type_id
+    ).all()
+    
+    lottery_type_map = {}
+    for lt in db.query(LotteryType).all():
+        lottery_type_map[lt.id] = lt
+    
+    result = []
+    for type_id, count in type_stats:
+        if type_id in lottery_type_map:
+            lt = lottery_type_map[type_id]
+            result.append({
+                "lottery_type_id": type_id,
+                "lottery_type_name": lt.name,
+                "type_code": lt.type_code,
+                "count": count
+            })
+    
+    return sorted(result, key=lambda x: x["count"], reverse=True)
+
+@router.get("/stats/dashboard")
+def get_dashboard_stats(
+    days: int = Query(7, ge=1, le=30),
+    region_limit: int = Query(15, ge=1, le=50),
+    current_user: User = Depends(get_current_admin_user),
+    db: Session = Depends(get_db)
+):
+    user_stats = get_user_stats(current_user, db)
+    lottery_stats = get_lottery_stats_wrapper(db)
+    order_stats = get_order_stats(current_user, db)
+    trend_stats = get_trend_stats(days, current_user, db)
+    gender_stats = get_gender_stats(current_user, db)
+    age_stats = get_age_stats(current_user, db)
+    region_stats = get_region_stats(region_limit, current_user, db)
+    lottery_type_stats = get_lottery_type_stats(current_user, db)
+    
+    return {
+        "user_stats": user_stats,
+        "lottery_stats": lottery_stats,
+        "order_stats": order_stats,
+        "trend_stats": trend_stats,
+        "gender_stats": gender_stats,
+        "age_stats": age_stats,
+        "region_stats": region_stats,
+        "lottery_type_stats": lottery_type_stats
+    }
+
+def get_lottery_stats_wrapper(db: Session):
+    total_spins = db.query(LotteryRecord).count()
+    total_users = db.query(User).filter(User.is_active == True).count()
+    total_diamonds_spent = db.query(
+        func.sum(LotteryRecord.diamonds_spent)
+    ).scalar() or 0
+    total_diamonds_earned = db.query(
+        func.sum(LotteryRecord.diamonds_earned)
+    ).scalar() or 0
+    
+    prize_stats = db.query(
+        LotteryRecord.prize_name,
+        LotteryRecord.prize_emoji,
+        func.count(LotteryRecord.id).label('count')
+    ).group_by(LotteryRecord.prize_name, LotteryRecord.prize_emoji).order_by(
+        func.count(LotteryRecord.id).desc()
+    ).all()
+    
+    return {
+        "total_spins": total_spins,
+        "total_users": total_users,
+        "total_diamonds_spent": total_diamonds_spent,
+        "total_diamonds_earned": total_diamonds_earned,
+        "prize_distribution": [
+            {"prize_name": stat[0], "prize_emoji": stat[1] or "🎁", "count": stat[2]}
+            for stat in prize_stats
+        ]
+    }
