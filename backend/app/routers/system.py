@@ -217,12 +217,10 @@ def get_orders(
         data=results
     )
 
-@router.get("/orders/stats", response_model=OrderStats)
-def get_order_stats(
+def _get_order_stats_internal(
+    db: Session,
     start_date: Optional[str] = None,
-    end_date: Optional[str] = None,
-    current_user: User = Depends(get_current_admin_user),
-    db: Session = Depends(get_db)
+    end_date: Optional[str] = None
 ):
     query = db.query(Order)
     
@@ -249,6 +247,15 @@ def get_order_stats(
         paid_orders=paid_orders,
         cancelled_orders=cancelled_orders
     )
+
+@router.get("/orders/stats", response_model=OrderStats)
+def get_order_stats(
+    start_date: Optional[str] = None,
+    end_date: Optional[str] = None,
+    current_user: User = Depends(get_current_admin_user),
+    db: Session = Depends(get_db)
+):
+    return _get_order_stats_internal(db, start_date, end_date)
 
 @router.get("/orders/overview", response_model=RechargeOverview)
 def get_recharge_overview(
@@ -379,12 +386,7 @@ def get_diamond_transactions(
         data=[DiamondTransactionResponse.from_orm(t) for t in transactions]
     )
 
-@router.get("/stats/trend", response_model=TrendStats)
-def get_trend_stats(
-    days: int = Query(7, ge=1, le=30),
-    current_user: User = Depends(get_current_admin_user),
-    db: Session = Depends(get_db)
-):
+def _get_trend_stats_internal(db: Session, days: int = 7):
     daily_stats = []
     today = datetime.now().date()
     
@@ -437,11 +439,15 @@ def get_trend_stats(
     
     return TrendStats(daily=daily_stats)
 
-@router.get("/stats/users", response_model=UserStats)
-def get_user_stats(
+@router.get("/stats/trend", response_model=TrendStats)
+def get_trend_stats(
+    days: int = Query(7, ge=1, le=30),
     current_user: User = Depends(get_current_admin_user),
     db: Session = Depends(get_db)
 ):
+    return _get_trend_stats_internal(db, days)
+
+def _get_user_stats_internal(db: Session):
     total_users = db.query(User).count()
     active_users = db.query(User).filter(User.is_active == True).count()
     disabled_users = db.query(User).filter(User.is_active == False).count()
@@ -455,6 +461,13 @@ def get_user_stats(
         admin_users=admin_users,
         total_diamonds=total_diamonds
     )
+
+@router.get("/stats/users", response_model=UserStats)
+def get_user_stats(
+    current_user: User = Depends(get_current_admin_user),
+    db: Session = Depends(get_db)
+):
+    return _get_user_stats_internal(db)
 
 @router.get("/users/{user_id}/detail", response_model=UserDetailResponse)
 def get_user_detail(
@@ -744,11 +757,7 @@ def init_default_configs():
     
     db.commit()
 
-@router.get("/stats/gender", response_model=GenderStats)
-def get_gender_stats(
-    current_user: User = Depends(get_current_admin_user),
-    db: Session = Depends(get_db)
-):
+def _get_gender_stats_internal(db: Session):
     male = db.query(User).filter(User.gender == "male").count()
     female = db.query(User).filter(User.gender == "female").count()
     other = db.query(User).filter(User.gender == "other").count()
@@ -761,11 +770,14 @@ def get_gender_stats(
         unknown=unknown
     )
 
-@router.get("/stats/age", response_model=AgeStats)
-def get_age_stats(
+@router.get("/stats/gender", response_model=GenderStats)
+def get_gender_stats(
     current_user: User = Depends(get_current_admin_user),
     db: Session = Depends(get_db)
 ):
+    return _get_gender_stats_internal(db)
+
+def _get_age_stats_internal(db: Session):
     age_groups = []
     
     age_ranges = [
@@ -790,12 +802,14 @@ def get_age_stats(
     
     return AgeStats(age_groups=age_groups)
 
-@router.get("/stats/region", response_model=RegionStats)
-def get_region_stats(
-    limit: int = Query(15, ge=1, le=50),
+@router.get("/stats/age", response_model=AgeStats)
+def get_age_stats(
     current_user: User = Depends(get_current_admin_user),
     db: Session = Depends(get_db)
 ):
+    return _get_age_stats_internal(db)
+
+def _get_region_stats_internal(db: Session, limit: int = 15):
     provinces = db.query(
         User.province,
         func.count(User.id).label("count")
@@ -817,11 +831,15 @@ def get_region_stats(
     
     return RegionStats(provinces=province_stats)
 
-@router.get("/stats/lottery-types")
-def get_lottery_type_stats(
+@router.get("/stats/region", response_model=RegionStats)
+def get_region_stats(
+    limit: int = Query(15, ge=1, le=50),
     current_user: User = Depends(get_current_admin_user),
     db: Session = Depends(get_db)
 ):
+    return _get_region_stats_internal(db, limit)
+
+def _get_lottery_type_stats_internal(db: Session):
     type_stats = db.query(
         LotteryRecord.lottery_type_id,
         func.count(LotteryRecord.id).label("count")
@@ -846,6 +864,13 @@ def get_lottery_type_stats(
     
     return sorted(result, key=lambda x: x["count"], reverse=True)
 
+@router.get("/stats/lottery-types")
+def get_lottery_type_stats(
+    current_user: User = Depends(get_current_admin_user),
+    db: Session = Depends(get_db)
+):
+    return _get_lottery_type_stats_internal(db)
+
 @router.get("/stats/dashboard")
 def get_dashboard_stats(
     days: int = Query(7, ge=1, le=30),
@@ -853,14 +878,14 @@ def get_dashboard_stats(
     current_user: User = Depends(get_current_admin_user),
     db: Session = Depends(get_db)
 ):
-    user_stats = get_user_stats(current_user, db)
+    user_stats = _get_user_stats_internal(db)
     lottery_stats = get_lottery_stats_wrapper(db)
-    order_stats = get_order_stats(current_user, db)
-    trend_stats = get_trend_stats(days, current_user, db)
-    gender_stats = get_gender_stats(current_user, db)
-    age_stats = get_age_stats(current_user, db)
-    region_stats = get_region_stats(region_limit, current_user, db)
-    lottery_type_stats = get_lottery_type_stats(current_user, db)
+    order_stats = _get_order_stats_internal(db)
+    trend_stats = _get_trend_stats_internal(db, days)
+    gender_stats = _get_gender_stats_internal(db)
+    age_stats = _get_age_stats_internal(db)
+    region_stats = _get_region_stats_internal(db, region_limit)
+    lottery_type_stats = _get_lottery_type_stats_internal(db)
     
     return {
         "user_stats": user_stats,
