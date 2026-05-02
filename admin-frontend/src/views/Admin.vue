@@ -1992,32 +1992,13 @@ const prizeForm = ref({
   value: 0
 })
 
-interface StockWarningPrize {
-  id: number
-  name: string
-  emoji: string
-  quantity: number
-  is_active: boolean
-}
-
-const stockWarningPrizes = ref<StockWarningPrize[]>([])
-
 const isStockWarning = (prize: Prize) => {
   return prize.is_active && prize.quantity !== -1 && prize.quantity <= STOCK_WARNING_THRESHOLD
 }
 
-const fetchStockWarning = async () => {
-  try {
-    const response = await api.get('/prizes/stock-warning', {
-      params: { threshold: STOCK_WARNING_THRESHOLD }
-    })
-    if (response.data.success) {
-      stockWarningPrizes.value = response.data.data.warning_prizes || []
-    }
-  } catch (err) {
-    console.error('Failed to fetch stock warning:', err)
-  }
-}
+const stockWarningPrizes = computed(() => {
+  return prizes.value.filter(isStockWarning).sort((a, b) => a.quantity - b.quantity)
+})
 
 const lotteryTypes = ref<LotteryType[]>([])
 const showAddLotteryTypeModal = ref(false)
@@ -2516,7 +2497,6 @@ const fetchPrizes = async () => {
       params: { include_inactive: true }
     })
     prizes.value = response.data
-    await fetchStockWarning()
   } catch (err) {
     console.error('Failed to fetch prizes:', err)
   }
