@@ -1684,9 +1684,12 @@ const prizeForm = ref({
   name: '',
   emoji: '🎁',
   image: null as string | null,
+  description: null as string | null,
   probability: 0.1,
+  quantity: -1,
   sort_order: 0,
   is_active: true,
+  prize_type: 'normal',
   value: 0
 })
 
@@ -2148,9 +2151,12 @@ const startEditPrize = (prize: Prize) => {
     name: prize.name,
     emoji: prize.emoji,
     image: prize.image,
+    description: prize.description,
     probability: prize.probability,
+    quantity: prize.quantity,
     sort_order: prize.sort_order,
     is_active: prize.is_active,
+    prize_type: prize.prize_type,
     value: prize.value || 0
   }
   showEditPrizeModal.value = true
@@ -2164,9 +2170,12 @@ const closePrizeModal = () => {
     name: '',
     emoji: '🎁',
     image: null,
+    description: null,
     probability: 0.1,
+    quantity: -1,
     sort_order: 0,
     is_active: true,
+    prize_type: 'normal',
     value: 0
   }
 }
