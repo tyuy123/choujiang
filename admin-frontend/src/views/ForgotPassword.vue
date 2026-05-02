@@ -93,7 +93,7 @@
           :disabled="isLoading"
         >
           <span v-if="!isLoading">重置密码</span>
-          <span v-else">密码重置中...</span>
+          <span v-else">重置密码中...</span>
         </button>
       </form>
       

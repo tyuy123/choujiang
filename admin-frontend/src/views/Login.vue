@@ -89,8 +89,7 @@
           class="submit-button glow-button"
           :disabled="isLoading"
         >
-          <span v-if="!isLoading">登录</span>
-          <span v-else">登录中...</span>
+          登录
         </button>
       </form>
       
