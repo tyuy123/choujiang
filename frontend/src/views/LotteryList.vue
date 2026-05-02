@@ -48,6 +48,40 @@
         <p class="page-subtitle">点击进入，赢取豪华大礼！</p>
       </div>
       
+      <div class="checkin-section">
+        <div class="checkin-card">
+          <div class="checkin-info">
+            <span class="checkin-icon">📅</span>
+            <div class="checkin-text">
+              <span class="checkin-title">每日签到</span>
+              <span class="checkin-hint">每天签到获得 100 钻石奖励</span>
+            </div>
+          </div>
+          <button 
+            v-if="!userStore.isLoggedIn"
+            class="checkin-btn disabled"
+            @click="handleCheckinClick"
+          >
+            请先登录
+          </button>
+          <button 
+            v-else-if="hasCheckedInToday"
+            class="checkin-btn checked"
+            disabled
+          >
+            ✅ 今日已签到
+          </button>
+          <button 
+            v-else
+            class="checkin-btn glow-button"
+            @click="handleCheckin"
+            :disabled="isCheckingIn"
+          >
+            {{ isCheckingIn ? '签到中...' : '立即签到' }}
+          </button>
+        </div>
+      </div>
+      
       <div class="lottery-grid">
         <div 
           v-for="lotteryType in lotteryTypes" 
@@ -105,10 +139,10 @@
 </template>
 
 <script setup lang="ts">
-import { ref, onMounted } from 'vue'
+import { ref, onMounted, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { useUserStore } from '../stores/userStore'
-import { LotteryType } from '../types'
+import { LotteryType, CheckinStatusResponse, CheckinResponse } from '../types'
 import PurchaseDiamondsModal from '../components/PurchaseDiamondsModal.vue'
 import LoginModal from '../components/LoginModal.vue'
 import api from '../api'
@@ -120,6 +154,9 @@ const lotteryTypes = ref<LotteryType[]>([])
 const loading = ref(true)
 const showPurchaseModal = ref(false)
 const showLoginModal = ref(false)
+
+const hasCheckedInToday = ref(false)
+const isCheckingIn = ref(false)
 
 const getStarStyle = (i: number) => {
   const left = Math.random() * 100
@@ -190,9 +227,71 @@ const handleLoginSuccess = () => {
   userStore.refreshUserInfo()
 }
 
+const fetchCheckinStatus = async () => {
+  if (!userStore.isLoggedIn) {
+    hasCheckedInToday.value = false
+    return
+  }
+  
+  try {
+    const response = await api.get<CheckinStatusResponse>('/checkin/status')
+    if (response.data.success) {
+      hasCheckedInToday.value = response.data.data.has_checked_in_today
+    }
+  } catch (err) {
+    console.error('Failed to fetch checkin status:', err)
+  }
+}
+
+const handleCheckinClick = () => {
+  showLoginModal.value = true
+}
+
+const handleCheckin = async () => {
+  if (!userStore.isLoggedIn) {
+    showLoginModal.value = true
+    return
+  }
+  
+  if (hasCheckedInToday.value || isCheckingIn.value) {
+    return
+  }
+  
+  try {
+    isCheckingIn.value = true
+    const response = await api.post<CheckinResponse>('/checkin')
+    if (response.data.success) {
+      hasCheckedInToday.value = true
+      userStore.updateDiamonds(response.data.data.new_balance)
+      alert(response.data.message)
+    }
+  } catch (err: any) {
+    console.error('Failed to checkin:', err)
+    const errorMessage = err.response?.data?.detail || '签到失败，请稍后重试'
+    alert(errorMessage)
+  } finally {
+    isCheckingIn.value = false
+  }
+}
+
+watch(
+  () => userStore.isLoggedIn,
+  (isLoggedIn) => {
+    if (isLoggedIn) {
+      fetchCheckinStatus()
+    } else {
+      hasCheckedInToday.value = false
+    }
+  }
+)
+
 onMounted(() => {
   fetchLotteryTypes()
-  userStore.refreshUserInfo()
+  userStore.refreshUserInfo().then(() => {
+    if (userStore.isLoggedIn) {
+      fetchCheckinStatus()
+    }
+  })
 })
 </script>
 
@@ -642,6 +741,98 @@ onMounted(() => {
   }
 }
 
+.checkin-section {
+  width: 100%;
+  max-width: 1000px;
+  margin-bottom: 30px;
+}
+
+.checkin-card {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  background: linear-gradient(135deg, rgba(26, 26, 46, 0.95) 0%, rgba(22, 33, 62, 0.95) 100%);
+  border-radius: 15px;
+  padding: 20px 25px;
+  border: 2px solid rgba(255, 215, 0, 0.2);
+  transition: all 0.3s ease;
+}
+
+.checkin-card:hover {
+  border-color: rgba(255, 215, 0, 0.4);
+  box-shadow: 0 0 20px rgba(255, 215, 0, 0.1);
+}
+
+.checkin-info {
+  display: flex;
+  align-items: center;
+  gap: 15px;
+}
+
+.checkin-icon {
+  font-size: 2.5rem;
+}
+
+.checkin-text {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.checkin-title {
+  font-size: 1.2rem;
+  font-weight: 600;
+  color: #ffd700;
+}
+
+.checkin-hint {
+  font-size: 0.9rem;
+  color: #a0a0a0;
+}
+
+.checkin-btn {
+  padding: 12px 30px;
+  font-size: 1rem;
+  font-weight: 600;
+  border: none;
+  border-radius: 25px;
+  cursor: pointer;
+  transition: all 0.3s ease;
+}
+
+.checkin-btn.glow-button {
+  background: linear-gradient(135deg, #ffd700 0%, #ff8c00 100%);
+  color: #1a1a2e;
+  box-shadow: 0 0 15px rgba(255, 215, 0, 0.3);
+}
+
+.checkin-btn.glow-button:hover:not(:disabled) {
+  transform: scale(1.05);
+  box-shadow: 0 0 25px rgba(255, 215, 0, 0.5);
+}
+
+.checkin-btn.glow-button:disabled {
+  opacity: 0.7;
+  cursor: not-allowed;
+}
+
+.checkin-btn.checked {
+  background: rgba(34, 197, 94, 0.2);
+  color: #22c55e;
+  border: 2px solid rgba(34, 197, 94, 0.5);
+  cursor: not-allowed;
+}
+
+.checkin-btn.disabled {
+  background: rgba(100, 100, 100, 0.3);
+  color: #888;
+  border: 2px dashed rgba(255, 255, 255, 0.2);
+}
+
+.checkin-btn.disabled:hover {
+  background: rgba(100, 100, 100, 0.4);
+}
+
 @media (max-width: 768px) {
   .navbar {
     flex-direction: column;
@@ -664,6 +855,16 @@ onMounted(() => {
   
   .main-content {
     padding: 20px;
+  }
+  
+  .checkin-card {
+    flex-direction: column;
+    gap: 15px;
+    text-align: center;
+  }
+  
+  .checkin-info {
+    flex-direction: column;
   }
   
   .lottery-grid {

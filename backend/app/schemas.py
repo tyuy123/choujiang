@@ -11,6 +11,7 @@ class TransactionType(str, PyEnum):
     ADMIN_GRANT = "admin_grant"
     ADMIN_DEDUCT = "admin_deduct"
     REFUND = "refund"
+    DAILY_CHECKIN = "daily_checkin"
 
 class OrderStatus(str, PyEnum):
     PENDING = "pending"

@@ -187,3 +187,23 @@ export interface ResetPasswordRequest {
   sms_code: string
   new_password: string
 }
+
+export interface CheckinStatusResponse {
+  success: boolean
+  data: {
+    has_checked_in_today: boolean
+    checkin_date: string
+    diamonds_reward: number
+  }
+}
+
+export interface CheckinResponse {
+  success: boolean
+  message: string
+  data: {
+    checkin_id: number
+    checkin_date: string
+    diamonds_reward: number
+    new_balance: number
+  }
+}

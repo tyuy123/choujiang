@@ -14,6 +14,7 @@ class TransactionType(enum.Enum):
     REFUND = "refund"
     COMMISSION = "commission"
     COMMISSION_WITHDRAW = "commission_withdraw"
+    DAILY_CHECKIN = "daily_checkin"
 
 class OrderStatus(enum.Enum):
     PENDING = "pending"
@@ -233,3 +234,14 @@ class JackpotNotice(Base):
     
     user = relationship("User")
     prize = relationship("Prize")
+
+class DailyCheckin(Base):
+    __tablename__ = "daily_checkins"
+    
+    id = Column(Integer, primary_key=True, index=True)
+    user_id = Column(Integer, ForeignKey("users.id"), nullable=False, index=True)
+    checkin_date = Column(String(20), nullable=False, index=True)
+    diamonds_reward = Column(Integer, nullable=False, default=100)
+    created_at = Column(DateTime, default=datetime.utcnow)
+    
+    user = relationship("User", backref="daily_checkins")
