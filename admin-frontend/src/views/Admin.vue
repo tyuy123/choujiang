@@ -271,6 +271,16 @@
           </button>
         </div>
         
+        <div v-if="stockWarningPrizes.length > 0" class="stock-warning-bar">
+          <span class="warning-icon">⚠️</span>
+          <span class="warning-text">
+            库存预警：以下奖品库存不足，请及时补货！
+            <span class="warning-prizes">
+              {{ stockWarningPrizes.map(p => `${p.emoji} ${p.name}(${p.quantity}件)`).join('、') }}
+            </span>
+          </span>
+        </div>
+        
         <div class="table-container">
           <table class="data-table">
             <thead>
@@ -280,13 +290,18 @@
                 <th>名称</th>
                 <th>钻石价值</th>
                 <th>概率</th>
+                <th>库存</th>
                 <th>排序</th>
                 <th>状态</th>
                 <th>操作</th>
               </tr>
             </thead>
             <tbody>
-              <tr v-for="prize in prizes" :key="prize.id">
+              <tr 
+                v-for="prize in prizes" 
+                :key="prize.id"
+                :class="{ 'stock-warning-row': isStockWarning(prize) }"
+              >
                 <td>{{ prize.id }}</td>
                 <td>
                   <div class="prize-icon-wrapper">
@@ -301,6 +316,14 @@
                   </span>
                 </td>
                 <td>{{ (prize.probability * 100).toFixed(1) }}%</td>
+                <td>
+                  <span 
+                    class="stock-value" 
+                    :class="{ 'warning': isStockWarning(prize) }"
+                  >
+                    {{ prize.quantity === -1 ? '∞ 无限' : prize.quantity.toLocaleString() }}
+                  </span>
+                </td>
                 <td>{{ prize.sort_order }}</td>
                 <td>
                   <span class="status-badge" :class="prize.is_active ? 'active' : 'inactive'">
@@ -1583,6 +1606,29 @@
           </div>
           
           <div class="form-group">
+            <label class="form-label">库存数量</label>
+            <select v-model.number="prizeForm.quantity" class="form-select">
+              <option :value="-1">无限库存</option>
+              <option :value="10">10件</option>
+              <option :value="20">20件</option>
+              <option :value="50">50件</option>
+              <option :value="100">100件</option>
+              <option :value="200">200件</option>
+              <option :value="500">500件</option>
+            </select>
+            <input 
+              v-if="prizeForm.quantity !== -1"
+              v-model.number="prizeForm.quantity"
+              type="number" 
+              class="form-input" 
+              min="0"
+              placeholder="或手动输入库存数量"
+              style="margin-top: 10px;"
+            />
+            <p class="form-hint">无限库存表示该奖品不会被抽完，库存数量会在用户中奖时自动减少</p>
+          </div>
+          
+          <div class="form-group">
             <label class="form-label">排序值 (越小越靠前)</label>
             <input 
               v-model.number="prizeForm.sort_order"
@@ -1927,6 +1973,8 @@ const commissionPage = ref(1)
 const commissionPageSize = ref(10)
 const commissionTotal = ref(0)
 
+const STOCK_WARNING_THRESHOLD = 10
+
 const prizes = ref<Prize[]>([])
 const showAddPrizeModal = ref(false)
 const showEditPrizeModal = ref(false)
@@ -1943,6 +1991,33 @@ const prizeForm = ref({
   prize_type: 'normal',
   value: 0
 })
+
+interface StockWarningPrize {
+  id: number
+  name: string
+  emoji: string
+  quantity: number
+  is_active: boolean
+}
+
+const stockWarningPrizes = ref<StockWarningPrize[]>([])
+
+const isStockWarning = (prize: Prize) => {
+  return prize.is_active && prize.quantity !== -1 && prize.quantity <= STOCK_WARNING_THRESHOLD
+}
+
+const fetchStockWarning = async () => {
+  try {
+    const response = await api.get('/prizes/stock-warning', {
+      params: { threshold: STOCK_WARNING_THRESHOLD }
+    })
+    if (response.data.success) {
+      stockWarningPrizes.value = response.data.data.warning_prizes || []
+    }
+  } catch (err) {
+    console.error('Failed to fetch stock warning:', err)
+  }
+}
 
 const lotteryTypes = ref<LotteryType[]>([])
 const showAddLotteryTypeModal = ref(false)
@@ -2441,6 +2516,7 @@ const fetchPrizes = async () => {
       params: { include_inactive: true }
     })
     prizes.value = response.data
+    await fetchStockWarning()
   } catch (err) {
     console.error('Failed to fetch prizes:', err)
   }
@@ -5034,5 +5110,83 @@ onMounted(() => {
 .submit-btn.danger:disabled {
   opacity: 0.5;
   cursor: not-allowed;
+}
+
+.stock-warning-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  background: linear-gradient(135deg, rgba(255, 59, 48, 0.15) 0%, rgba(255, 140, 0, 0.15) 100%);
+  border: 2px solid rgba(255, 59, 48, 0.4);
+  border-radius: 10px;
+  padding: 15px 20px;
+  margin-bottom: 20px;
+  animation: warningPulse 2s ease-in-out infinite;
+}
+
+@keyframes warningPulse {
+  0%, 100% {
+    box-shadow: 0 0 0 0 rgba(255, 59, 48, 0.3);
+  }
+  50% {
+    box-shadow: 0 0 15px 5px rgba(255, 59, 48, 0.2);
+  }
+}
+
+.warning-icon {
+  font-size: 1.5rem;
+  animation: warningShake 0.5s ease-in-out infinite;
+}
+
+@keyframes warningShake {
+  0%, 100% {
+    transform: rotate(-5deg);
+  }
+  50% {
+    transform: rotate(5deg);
+  }
+}
+
+.warning-text {
+  color: #fff;
+  font-size: 0.95rem;
+}
+
+.warning-prizes {
+  color: #ff6b6b;
+  font-weight: 600;
+  margin-left: 5px;
+}
+
+.stock-value {
+  font-weight: 500;
+  color: #e0e0e0;
+}
+
+.stock-value.warning {
+  color: #ff6b6b;
+  font-weight: 600;
+}
+
+.stock-warning-row {
+  background: rgba(255, 59, 48, 0.08) !important;
+}
+
+.stock-warning-row td {
+  border-top: 1px solid rgba(255, 59, 48, 0.2) !important;
+  border-bottom: 1px solid rgba(255, 59, 48, 0.2) !important;
+}
+
+.stock-warning-row .stock-value {
+  animation: stockWarningBlink 1s ease-in-out infinite;
+}
+
+@keyframes stockWarningBlink {
+  0%, 100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.6;
+  }
 }
 </style>

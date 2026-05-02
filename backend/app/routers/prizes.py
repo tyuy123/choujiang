@@ -124,3 +124,33 @@ def create_multiple_prizes(
         db.refresh(prize)
     
     return created_prizes
+
+STOCK_WARNING_THRESHOLD = 10
+
+@router.get("/stock-warning")
+def get_stock_warning_prizes(
+    threshold: int = Query(STOCK_WARNING_THRESHOLD, description="库存预警阈值"),
+    db: Session = Depends(get_db)
+):
+    warning_prizes = db.query(Prize).filter(
+        Prize.is_active == True,
+        Prize.quantity != -1,
+        Prize.quantity <= threshold
+    ).order_by(Prize.quantity.asc(), Prize.sort_order.asc()).all()
+    
+    return {
+        "success": True,
+        "data": {
+            "threshold": threshold,
+            "warning_prizes": [
+                {
+                    "id": prize.id,
+                    "name": prize.name,
+                    "emoji": prize.emoji,
+                    "quantity": prize.quantity,
+                    "is_active": prize.is_active
+                }
+                for prize in warning_prizes
+            ]
+        }
+    }
