@@ -60,6 +60,7 @@ def do_checkin(
         diamonds_reward=DAILY_CHECKIN_DIAMONDS
     )
     db.add(checkin)
+    db.flush()
     
     current_user.diamonds = balance_after
     
