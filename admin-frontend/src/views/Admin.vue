@@ -42,6 +42,10 @@
         <span class="menu-icon">💳</span>
         <span>充值管理</span>
       </div>
+      <div class="menu-item" :class="{ active: activeTab === 'orders' }" @click="activeTab = 'orders'; fetchRechargeOrders()">
+        <span class="menu-icon">📝</span>
+        <span>订单管理</span>
+      </div>
       <div class="menu-item" :class="{ active: activeTab === 'lottery-types' }" @click="activeTab = 'lottery-types'">
         <span class="menu-icon">🎰</span>
         <span>抽奖类型</span>
@@ -743,6 +747,105 @@
               </div>
             </div>
           </div>
+        </div>
+      </div>
+      
+      <div v-if="activeTab === 'orders'" class="tab-content">
+        <div class="tab-header">
+          <h2 class="tab-title">📝 订单管理</h2>
+        </div>
+        
+        <div v-if="filteredUserId" class="filter-info">
+          <span class="filter-label">正在查看用户：</span>
+          <span class="filter-value">{{ filteredUserName }}</span>
+          <button class="clear-filter-btn" @click="clearFilteredUser">✕ 取消筛选</button>
+        </div>
+        
+        <div class="search-bar">
+          <select v-model="rechargeOrderStatus" class="filter-select" @change="fetchRechargeOrders">
+            <option value="">全部状态</option>
+            <option value="pending">待支付</option>
+            <option value="paid">已支付</option>
+            <option value="cancelled">已取消</option>
+            <option value="refunded">已退款</option>
+          </select>
+        </div>
+        
+        <div class="table-container">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>订单号</th>
+                <th>用户ID</th>
+                <th>用户名</th>
+                <th>金额</th>
+                <th>钻石</th>
+                <th>状态</th>
+                <th>支付方式</th>
+                <th>创建时间</th>
+                <th>支付时间</th>
+                <th>操作</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr v-for="order in rechargeOrders" :key="order.id">
+                <td><code class="order-no">{{ order.order_no }}</code></td>
+                <td>{{ order.user_id }}</td>
+                <td>{{ order.username || '-' }}</td>
+                <td>
+                  <span class="amount-positive">¥{{ order.amount_yuan.toLocaleString() }}</span>
+                </td>
+                <td>💎 {{ order.diamonds.toLocaleString() }}</td>
+                <td>
+                  <span class="status-badge" :class="getOrderStatusClass(order.status)">
+                    {{ getOrderStatusText(order.status) }}
+                  </span>
+                </td>
+                <td>{{ order.payment_method || '-' }}</td>
+                <td>{{ formatTime(order.created_at) }}</td>
+                <td>{{ order.paid_at ? formatTime(order.paid_at) : '-' }}</td>
+                <td>
+                  <div class="action-buttons">
+                    <button 
+                      class="action-btn view" 
+                      @click="viewOrderDetail(order)"
+                    >
+                      详情
+                    </button>
+                    <button 
+                      v-if="order.status === 'paid'"
+                      class="action-btn refund" 
+                      @click="showRefundConfirm(order)"
+                    >
+                      退款
+                    </button>
+                  </div>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        
+        <div v-if="rechargeOrders.length === 0" class="empty-state">
+          暂无订单数据
+        </div>
+        
+        <div class="pagination">
+          <button 
+            @click="prevRechargeOrderPage" 
+            :disabled="rechargeOrderPage <= 1"
+            class="page-btn"
+          >
+            上一页
+          </button>
+          <span class="page-info">第 {{ rechargeOrderPage }} 页</span>
+          <button 
+            @click="nextRechargeOrderPage"
+            :disabled="rechargeOrders.length < rechargeOrderPageSize"
+            class="page-btn"
+          >
+            下一页
+          </button>
         </div>
       </div>
       
@@ -1780,7 +1883,7 @@ const canManageUser = (targetUser: User) => {
   return true
 }
 
-const activeTab = ref<'stats' | 'dashboard' | 'users' | 'prizes' | 'records' | 'recharge' | 'lottery-types' | 'configs' | 'grant-jackpot' | 'admin-users' | 'promotion' | 'all-admin-promotion' | 'commission'>('dashboard')
+const activeTab = ref<'stats' | 'dashboard' | 'users' | 'prizes' | 'records' | 'recharge' | 'orders' | 'lottery-types' | 'configs' | 'grant-jackpot' | 'admin-users' | 'promotion' | 'all-admin-promotion' | 'commission'>('dashboard')
 
 const stats = ref<LotteryStats>({
   total_spins: 0,
