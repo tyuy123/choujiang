@@ -5,10 +5,14 @@ from datetime import timedelta
 import io
 from app.database import get_db
 from app.models import User
-from app.schemas import UserCreate, UserLogin, UserResponse, Token
+from app.schemas import (
+    UserCreate, UserLogin, UserResponse, Token,
+    SendSmsCaptchaRequest, SendSmsCaptchaResponse, ResetPasswordRequest
+)
 from app.auth import verify_password, get_password_hash, create_access_token, get_current_user
 from app.config import settings
 from app.captcha_service import captcha_service
+from app.sms_captcha_service import sms_captcha_service
 from app.invite_service import invite_code_service
 
 router = APIRouter(prefix="/auth", tags=["认证"])
@@ -132,3 +136,64 @@ def login(login_data: UserLogin, db: Session = Depends(get_db)):
 @router.get("/me", response_model=UserResponse)
 def get_current_user_info(current_user: User = Depends(get_current_user)):
     return current_user
+
+@router.post("/send-sms-captcha", response_model=SendSmsCaptchaResponse, summary="发送短信验证码")
+def send_sms_captcha(
+    request: SendSmsCaptchaRequest,
+    db: Session = Depends(get_db)
+):
+    phone = request.phone
+    
+    user = db.query(User).filter(User.phone == phone).first()
+    if not user:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="该手机号未注册"
+        )
+    
+    captcha_code, wait_seconds = sms_captcha_service.create_sms_captcha(phone)
+    
+    if captcha_code is None:
+        return SendSmsCaptchaResponse(
+            success=False,
+            message=f"验证码发送频繁，请 {wait_seconds} 秒后重试",
+            wait_seconds=wait_seconds
+        )
+    
+    return SendSmsCaptchaResponse(
+        success=True,
+        message=f"验证码已发送（测试环境：{captcha_code}，万能验证码：111111）",
+        wait_seconds=0
+    )
+
+@router.post("/reset-password", summary="重置密码")
+def reset_password(
+    request: ResetPasswordRequest,
+    db: Session = Depends(get_db)
+):
+    phone = request.phone
+    sms_code = request.sms_code
+    new_password = request.new_password
+    
+    if not sms_captcha_service.verify_sms_captcha(phone, sms_code):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="短信验证码错误或已过期"
+        )
+    
+    user = db.query(User).filter(User.phone == phone).first()
+    if not user:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="该手机号未注册"
+        )
+    
+    user.password_hash = get_password_hash(new_password)
+    db.commit()
+    
+    sms_captcha_service.remove_captcha(phone)
+    
+    return {
+        "success": True,
+        "message": "密码重置成功"
+    }

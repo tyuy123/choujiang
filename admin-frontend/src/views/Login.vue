@@ -90,9 +90,13 @@
           :disabled="isLoading"
         >
           <span v-if="!isLoading">登 录</span>
-          <span v-else>登录中...</span>
+          <span v-else">登录中...</span>
         </button>
       </form>
+      
+      <div class="auth-footer">
+        <p>忘记密码？<router-link to="/forgot-password" class="auth-link">重置密码</router-link></p>
+      </div>
       
       <div class="demo-info">
         <p>默认管理员账户：</p>
@@ -335,6 +339,29 @@ const handleLogin = async () => {
 .submit-button:disabled {
   opacity: 0.5;
   cursor: not-allowed;
+}
+
+.auth-footer {
+  text-align: center;
+  margin-top: 25px;
+  padding-top: 20px;
+  border-top: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.auth-footer p {
+  color: #a0a0a0;
+  font-size: 0.9rem;
+}
+
+.auth-link {
+  color: #ffd700;
+  text-decoration: none;
+  font-weight: 500;
+  margin-left: 5px;
+}
+
+.auth-link:hover {
+  text-decoration: underline;
 }
 
 .demo-info {

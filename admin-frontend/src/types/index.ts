@@ -153,3 +153,19 @@ export interface DailyStats {
 export interface TrendStats {
   daily: DailyStats[]
 }
+
+export interface SendSmsCaptchaRequest {
+  phone: string
+}
+
+export interface SendSmsCaptchaResponse {
+  success: boolean
+  message: string
+  wait_seconds: number
+}
+
+export interface ResetPasswordRequest {
+  phone: string
+  sms_code: string
+  new_password: string
+}

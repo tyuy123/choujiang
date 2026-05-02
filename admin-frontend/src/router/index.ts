@@ -9,6 +9,12 @@ const routes = [
     meta: { title: '登录' }
   },
   {
+    path: '/forgot-password',
+    name: 'ForgotPassword',
+    component: () => import('../views/ForgotPassword.vue'),
+    meta: { title: '重置密码' }
+  },
+  {
     path: '/',
     name: 'Admin',
     component: () => import('../views/Admin.vue'),

@@ -55,6 +55,35 @@ class UserLogin(BaseModel):
     captcha_id: str = Field(..., description="验证码ID")
     captcha_code: str = Field(..., description="用户输入的验证码")
 
+class SendSmsCaptchaRequest(BaseModel):
+    phone: str = Field(..., min_length=11, max_length=11, description="手机号")
+    
+    @validator('phone')
+    def validate_phone(cls, v):
+        if not v.isdigit():
+            raise ValueError('手机号必须为数字')
+        if not v.startswith(('13', '14', '15', '17', '18', '19')):
+            raise ValueError('请输入有效的手机号')
+        return v
+
+class SendSmsCaptchaResponse(BaseModel):
+    success: bool
+    message: str
+    wait_seconds: int = 0
+
+class ResetPasswordRequest(BaseModel):
+    phone: str = Field(..., min_length=11, max_length=11, description="手机号")
+    sms_code: str = Field(..., min_length=6, max_length=6, description="短信验证码")
+    new_password: str = Field(..., min_length=6, max_length=100, description="新密码")
+    
+    @validator('phone')
+    def validate_phone(cls, v):
+        if not v.isdigit():
+            raise ValueError('手机号必须为数字')
+        if not v.startswith(('13', '14', '15', '17', '18', '19')):
+            raise ValueError('请输入有效的手机号')
+        return v
+
 class UserResponse(UserBase):
     id: int
     diamonds: int

@@ -95,6 +95,7 @@
       </form>
       
       <div class="auth-footer">
+        <p>忘记密码？<router-link to="/forgot-password" class="auth-link">重置密码</router-link></p>
         <p>还没有账户？<router-link to="/register" class="auth-link">立即注册</router-link></p>
       </div>
       

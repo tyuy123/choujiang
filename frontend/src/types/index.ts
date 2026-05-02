@@ -171,3 +171,19 @@ export interface JackpotNotice {
   is_broadcast: boolean
   created_at: string
 }
+
+export interface SendSmsCaptchaRequest {
+  phone: string
+}
+
+export interface SendSmsCaptchaResponse {
+  success: boolean
+  message: string
+  wait_seconds: number
+}
+
+export interface ResetPasswordRequest {
+  phone: string
+  sms_code: string
+  new_password: string
+}
