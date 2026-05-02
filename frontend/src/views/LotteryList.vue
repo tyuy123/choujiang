@@ -7,6 +7,9 @@
     <nav class="navbar">
       <div class="nav-left">
         <h1 class="logo glow-text">🎰 幸运抽奖大厅</h1>
+        <button class="ranking-button" @click="showRankingModal = true">
+          🏆 排行榜
+        </button>
       </div>
       <div class="nav-right">
         <template v-if="userStore.isLoggedIn">
@@ -135,6 +138,8 @@
       v-model:visible="showLoginModal"
       @success="handleLoginSuccess"
     />
+    
+    <RankingModal v-model:visible="showRankingModal" />
   </div>
 </template>
 
@@ -145,6 +150,7 @@ import { useUserStore } from '../stores/userStore'
 import { LotteryType, CheckinStatusResponse, CheckinResponse } from '../types'
 import PurchaseDiamondsModal from '../components/PurchaseDiamondsModal.vue'
 import LoginModal from '../components/LoginModal.vue'
+import RankingModal from '../components/RankingModal.vue'
 import api from '../api'
 
 const router = useRouter()
@@ -154,6 +160,7 @@ const lotteryTypes = ref<LotteryType[]>([])
 const loading = ref(true)
 const showPurchaseModal = ref(false)
 const showLoginModal = ref(false)
+const showRankingModal = ref(false)
 
 const hasCheckedInToday = ref(false)
 const isCheckingIn = ref(false)
@@ -345,11 +352,35 @@ onMounted(() => {
   z-index: 100;
 }
 
+.nav-left {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+}
+
 .logo {
   font-size: 1.5rem;
   color: #ffd700;
   margin: 0;
   letter-spacing: 1px;
+}
+
+.ranking-button {
+  padding: 8px 18px;
+  font-size: 0.95rem;
+  font-weight: 600;
+  color: #ffd700;
+  background: rgba(255, 215, 0, 0.1);
+  border: 2px solid rgba(255, 215, 0, 0.3);
+  border-radius: 20px;
+  cursor: pointer;
+  transition: all 0.3s ease;
+}
+
+.ranking-button:hover {
+  background: rgba(255, 215, 0, 0.2);
+  border-color: rgba(255, 215, 0, 0.6);
+  box-shadow: 0 0 15px rgba(255, 215, 0, 0.3);
 }
 
 .nav-right {

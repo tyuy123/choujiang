@@ -21,6 +21,9 @@
         <h1 class="logo glow-text">
           {{ lotteryType?.name || '抽奖' }}
         </h1>
+        <button class="ranking-button" @click="showRankingModal = true">
+          🏆 排行
+        </button>
       </div>
       <div class="nav-right">
         <template v-if="userStore.isLoggedIn">
@@ -295,6 +298,11 @@
       v-model:visible="showLoginModal"
       @success="handleLoginSuccess"
     />
+    
+    <TypeRankingModal 
+      v-model:visible="showRankingModal" 
+      :lottery-type-id="lotteryType?.id || null"
+    />
   </div>
 </template>
 
@@ -314,6 +322,7 @@ import BatchLotteryResult from '../components/BatchLotteryResult.vue'
 import JackpotNotice from '../components/JackpotNotice.vue'
 import MysteryPrizeModal from '../components/MysteryPrizeModal.vue'
 import LoginModal from '../components/LoginModal.vue'
+import TypeRankingModal from '../components/TypeRankingModal.vue'
 import { 
   Prize, 
   LotteryType,
@@ -329,6 +338,7 @@ const userStore = useUserStore()
 const lotteryType = ref<LotteryType | null>(null)
 const loading = ref(true)
 const prizes = ref<Prize[]>([])
+const showRankingModal = ref(false)
 
 const spinCost = computed(() => lotteryType.value?.cost_per_spin || 1000)
 
@@ -1013,6 +1023,25 @@ watch(() => route.params.id, () => {
   color: #ffd700;
   margin: 0;
   letter-spacing: 1px;
+}
+
+.ranking-button {
+  margin-left: 15px;
+  padding: 6px 14px;
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: #ffd700;
+  background: rgba(255, 215, 0, 0.1);
+  border: 1px solid rgba(255, 215, 0, 0.3);
+  border-radius: 15px;
+  cursor: pointer;
+  transition: all 0.3s ease;
+}
+
+.ranking-button:hover {
+  background: rgba(255, 215, 0, 0.2);
+  border-color: rgba(255, 215, 0, 0.6);
+  box-shadow: 0 0 10px rgba(255, 215, 0, 0.2);
 }
 
 .nav-right {

@@ -207,3 +207,45 @@ export interface CheckinResponse {
     new_balance: number
   }
 }
+
+export interface RankingUser {
+  user_id: number
+  username: string
+  nickname: string | null
+  avatar: string | null
+  total_count?: number
+  total_value?: number
+}
+
+export interface LotteryCountRankingResponse {
+  success: boolean
+  data: {
+    ranking_type: string
+    lottery_type_id: number | null
+    days: number | null
+    list: RankingUser[]
+  }
+}
+
+export interface PrizeValueRankingResponse {
+  success: boolean
+  data: {
+    ranking_type: string
+    lottery_type_id: number | null
+    days: number | null
+    list: RankingUser[]
+  }
+}
+
+export interface RankingSummaryResponse {
+  success: boolean
+  data: {
+    days: number
+    count_ranking: RankingUser[]
+    value_ranking: RankingUser[]
+    lottery_types: {
+      id: number
+      name: string
+    }[]
+  }
+}

@@ -38,6 +38,10 @@
         <span class="menu-icon">📋</span>
         <span>抽奖记录</span>
       </div>
+      <div class="menu-item" :class="{ active: activeTab === 'ranking' }" @click="activeTab = 'ranking'">
+        <span class="menu-icon">🏆</span>
+        <span>排行榜</span>
+      </div>
       <div class="menu-item" :class="{ active: activeTab === 'recharge' }" @click="activeTab = 'recharge'">
         <span class="menu-icon">💳</span>
         <span>充值管理</span>
@@ -441,6 +445,137 @@
           >
             下一页
           </button>
+        </div>
+      </div>
+      
+      <div v-if="activeTab === 'ranking'" class="tab-content">
+        <h2 class="tab-title">🏆 排行榜</h2>
+        
+        <div class="ranking-tabs">
+          <button 
+            class="ranking-tab-btn" 
+            :class="{ active: rankingActiveTab === 'overall' }"
+            @click="rankingActiveTab = 'overall'"
+          >
+            综合排行
+          </button>
+          <button 
+            v-for="lt in rankingLotteryTypes" 
+            :key="lt.id"
+            class="ranking-tab-btn" 
+            :class="{ active: rankingActiveTab === lt.id }"
+            @click="rankingActiveTab = lt.id"
+          >
+            {{ lt.name }}
+          </button>
+        </div>
+        
+        <div v-if="rankingActiveTab === 'overall'" class="ranking-content">
+          <div class="ranking-section">
+            <h3 class="section-title">🎯 抽奖次数排行</h3>
+            <div class="ranking-list">
+              <div v-if="overallCountRanking.length === 0" class="empty-ranking">
+                暂无数据
+              </div>
+              <div 
+                v-for="(item, index) in overallCountRanking" 
+                :key="item.user_id"
+                class="ranking-item"
+                :class="getRankClass(index)"
+              >
+                <span class="rank-number" :class="getRankClass(index)">
+                  {{ getRankIcon(index) }}
+                </span>
+                <div class="user-info">
+                  <span class="user-id">ID: {{ item.user_id }}</span>
+                  <span class="username">{{ item.username }}</span>
+                </div>
+                <span class="rank-value">
+                  {{ item.total_count?.toLocaleString() }} 次
+                </span>
+              </div>
+            </div>
+          </div>
+          
+          <div class="ranking-section">
+            <h3 class="section-title">💎 中奖金额排行</h3>
+            <div class="ranking-list">
+              <div v-if="overallValueRanking.length === 0" class="empty-ranking">
+                暂无数据
+              </div>
+              <div 
+                v-for="(item, index) in overallValueRanking" 
+                :key="item.user_id"
+                class="ranking-item"
+                :class="getRankClass(index)"
+              >
+                <span class="rank-number" :class="getRankClass(index)">
+                  {{ getRankIcon(index) }}
+                </span>
+                <div class="user-info">
+                  <span class="user-id">ID: {{ item.user_id }}</span>
+                  <span class="username">{{ item.username }}</span>
+                </div>
+                <span class="rank-value">
+                  💎 {{ item.total_value?.toLocaleString() }}
+                </span>
+              </div>
+            </div>
+          </div>
+        </div>
+        
+        <div v-else class="ranking-content">
+          <div class="ranking-section">
+            <h3 class="section-title">🎯 抽奖次数排行</h3>
+            <div class="ranking-list">
+              <div v-if="typeCountRanking.length === 0" class="empty-ranking">
+                暂无数据
+              </div>
+              <div 
+                v-for="(item, index) in typeCountRanking" 
+                :key="item.user_id"
+                class="ranking-item"
+                :class="getRankClass(index)"
+              >
+                <span class="rank-number" :class="getRankClass(index)">
+                  {{ getRankIcon(index) }}
+                </span>
+                <div class="user-info">
+                  <span class="user-id">ID: {{ item.user_id }}</span>
+                  <span class="username">{{ item.username }}</span>
+                </div>
+                <span class="rank-value">
+                  {{ item.total_count?.toLocaleString() }} 次
+                </span>
+              </div>
+            </div>
+          </div>
+          
+          <div class="ranking-section">
+            <h3 class="section-title">💎 中奖金额排行</h3>
+            <div class="ranking-list">
+              <div v-if="typeValueRanking.length === 0" class="empty-ranking">
+                暂无数据
+              </div>
+              <div 
+                v-for="(item, index) in typeValueRanking" 
+                :key="item.user_id"
+                class="ranking-item"
+                :class="getRankClass(index)"
+              >
+                <span class="rank-number" :class="getRankClass(index)">
+                  {{ getRankIcon(index) }}
+                </span>
+                <div class="user-info">
+                  <span class="user-id">ID: {{ item.user_id }}</span>
+                  <span class="username">{{ item.username }}</span>
+                </div>
+                <span class="rank-value">
+                  💎 {{ item.total_value?.toLocaleString() }}
+                </span>
+              </div>
+            </div>
+          </div>
         </div>
       </div>
       
@@ -1929,7 +2064,101 @@ const canManageUser = (targetUser: User) => {
   return true
 }
 
-const activeTab = ref<'stats' | 'dashboard' | 'users' | 'prizes' | 'records' | 'recharge' | 'orders' | 'lottery-types' | 'configs' | 'grant-jackpot' | 'admin-users' | 'promotion' | 'all-admin-promotion' | 'commission'>('dashboard')
+const activeTab = ref<'stats' | 'dashboard' | 'users' | 'prizes' | 'records' | 'ranking' | 'recharge' | 'orders' | 'lottery-types' | 'configs' | 'grant-jackpot' | 'admin-users' | 'promotion' | 'all-admin-promotion' | 'commission'>('dashboard')
+
+interface RankingUser {
+  user_id: number
+  username: string
+  nickname: string | null
+  avatar: string | null
+  total_count?: number
+  total_value?: number
+}
+
+const rankingActiveTab = ref<'overall' | number>('overall')
+const rankingLotteryTypes = ref<{ id: number; name: string }[]>([])
+const overallCountRanking = ref<RankingUser[]>([])
+const overallValueRanking = ref<RankingUser[]>([])
+const typeCountRanking = ref<RankingUser[]>([])
+const typeValueRanking = ref<RankingUser[]>([])
+
+const getRankIcon = (index: number) => {
+  if (index === 0) return '🥇'
+  if (index === 1) return '🥈'
+  if (index === 2) return '🥉'
+  return index + 1
+}
+
+const getRankClass = (index: number) => {
+  if (index === 0) return 'gold'
+  if (index === 1) return 'silver'
+  if (index === 2) return 'bronze'
+  return ''
+}
+
+const fetchOverallRanking = async () => {
+  try {
+    const [countResponse, valueResponse] = await Promise.all([
+      api.get('/ranking/lottery-count', {
+        params: { days: 7, limit: 20 }
+      }),
+      api.get('/ranking/prize-value', {
+        params: { days: 7, limit: 20 }
+      })
+    ])
+    
+    if (countResponse.data.success) {
+      overallCountRanking.value = countResponse.data.data.list || []
+    }
+    if (valueResponse.data.success) {
+      overallValueRanking.value = valueResponse.data.data.list || []
+    }
+  } catch (err) {
+    console.error('Failed to fetch overall ranking:', err)
+  }
+}
+
+const fetchTypeRanking = async (typeId: number) => {
+  try {
+    const [countResponse, valueResponse] = await Promise.all([
+      api.get('/ranking/lottery-count', {
+        params: { lottery_type_id: typeId, days: 7, limit: 20 }
+      }),
+      api.get('/ranking/prize-value', {
+        params: { lottery_type_id: typeId, days: 7, limit: 20 }
+      })
+    ])
+    
+    if (countResponse.data.success) {
+      typeCountRanking.value = countResponse.data.data.list || []
+    }
+    if (valueResponse.data.success) {
+      typeValueRanking.value = valueResponse.data.data.list || []
+    }
+  } catch (err) {
+    console.error('Failed to fetch type ranking:', err)
+  }
+}
+
+const fetchRankingLotteryTypes = async () => {
+  try {
+    const response = await api.get('/lottery-types/all')
+    rankingLotteryTypes.value = response.data.map((lt: any) => ({
+      id: lt.id,
+      name: lt.name
+    }))
+  } catch (err) {
+    console.error('Failed to fetch lottery types:', err)
+  }
+}
+
+watch(rankingActiveTab, (newTab) => {
+  if (newTab === 'overall') {
+    fetchOverallRanking()
+  } else if (typeof newTab === 'number') {
+    fetchTypeRanking(newTab)
+  }
+})
 
 const stats = ref<LotteryStats>({
   total_spins: 0,
@@ -3067,6 +3296,11 @@ watch(activeTab, (newTab) => {
   if (newTab === 'users') fetchUsers()
   if (newTab === 'prizes') fetchPrizes()
   if (newTab === 'records') fetchRecords()
+  if (newTab === 'ranking') {
+    rankingActiveTab.value = 'overall'
+    fetchRankingLotteryTypes()
+    fetchOverallRanking()
+  }
   if (newTab === 'lottery-types') fetchLotteryTypes()
   if (newTab === 'configs') fetchConfigs()
   if (newTab === 'recharge') {
@@ -5168,5 +5402,154 @@ onMounted(() => {
   50% {
     opacity: 0.6;
   }
+}
+
+.ranking-tabs {
+  display: flex;
+  gap: 10px;
+  margin-bottom: 20px;
+  flex-wrap: wrap;
+}
+
+.ranking-tab-btn {
+  padding: 8px 20px;
+  border: none;
+  background: rgba(255, 255, 255, 0.05);
+  color: #a0a0a0;
+  font-size: 0.95rem;
+  border-radius: 20px;
+  cursor: pointer;
+  transition: all 0.3s ease;
+  border: 1px solid transparent;
+}
+
+.ranking-tab-btn:hover {
+  background: rgba(255, 215, 0, 0.1);
+  color: #ffd700;
+}
+
+.ranking-tab-btn.active {
+  background: linear-gradient(135deg, #ffd700 0%, #ff8c00 100%);
+  color: #1a1a2e;
+  font-weight: 600;
+  border-color: #ffd700;
+}
+
+.ranking-content {
+  display: flex;
+  flex-direction: column;
+  gap: 25px;
+}
+
+.ranking-section {
+  background: rgba(255, 255, 255, 0.03);
+  border-radius: 12px;
+  padding: 20px;
+  border: 1px solid rgba(255, 215, 0, 0.1);
+}
+
+.ranking-section .section-title {
+  margin: 0 0 15px 0;
+  font-size: 1.1rem;
+  color: #fff;
+  padding-bottom: 10px;
+  border-bottom: 1px solid rgba(255, 215, 0, 0.1);
+}
+
+.ranking-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.ranking-item {
+  display: flex;
+  align-items: center;
+  gap: 15px;
+  padding: 12px 15px;
+  background: rgba(255, 255, 255, 0.03);
+  border-radius: 10px;
+  transition: all 0.3s ease;
+}
+
+.ranking-item:hover {
+  background: rgba(255, 215, 0, 0.05);
+}
+
+.ranking-item.gold {
+  background: linear-gradient(90deg, rgba(255, 215, 0, 0.15) 0%, transparent 100%);
+  border-left: 3px solid #ffd700;
+}
+
+.ranking-item.silver {
+  background: linear-gradient(90deg, rgba(192, 192, 192, 0.15) 0%, transparent 100%);
+  border-left: 3px solid #c0c0c0;
+}
+
+.ranking-item.bronze {
+  background: linear-gradient(90deg, rgba(205, 127, 50, 0.15) 0%, transparent 100%);
+  border-left: 3px solid #cd7f32;
+}
+
+.ranking-item .rank-number {
+  width: 40px;
+  height: 40px;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  font-size: 1.1rem;
+  font-weight: bold;
+  color: #a0a0a0;
+  background: rgba(255, 255, 255, 0.05);
+  border-radius: 50%;
+}
+
+.ranking-item .rank-number.gold {
+  background: radial-gradient(circle at 30% 30%, #fff7cc 0%, #ffd700 100%);
+  color: #1a1a2e;
+  box-shadow: 0 0 15px rgba(255, 215, 0, 0.5);
+}
+
+.ranking-item .rank-number.silver {
+  background: radial-gradient(circle at 30% 30%, #f5f5f5 0%, #c0c0c0 100%);
+  color: #1a1a2e;
+  box-shadow: 0 0 15px rgba(192, 192, 192, 0.5);
+}
+
+.ranking-item .rank-number.bronze {
+  background: radial-gradient(circle at 30% 30%, #deb887 0%, #cd7f32 100%);
+  color: #1a1a2e;
+  box-shadow: 0 0 15px rgba(205, 127, 50, 0.5);
+}
+
+.ranking-item .user-info {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.ranking-item .user-id {
+  font-size: 0.8rem;
+  color: #666;
+}
+
+.ranking-item .username {
+  font-size: 0.95rem;
+  color: #fff;
+  font-weight: 500;
+}
+
+.ranking-item .rank-value {
+  font-size: 0.95rem;
+  font-weight: 600;
+  color: #ffd700;
+}
+
+.empty-ranking {
+  text-align: center;
+  padding: 30px;
+  color: #666;
+  font-size: 0.95rem;
 }
 </style>
