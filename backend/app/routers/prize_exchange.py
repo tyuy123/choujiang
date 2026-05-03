@@ -1,5 +1,5 @@
 from fastapi import APIRouter, Depends, HTTPException, status, Query
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, joinedload
 from sqlalchemy import desc
 from datetime import datetime
 import uuid
@@ -202,7 +202,7 @@ def confirm_receipt(
         "data": PrizeExchangeResponse.model_validate(order)
     }
 
-@router.get("/admin/orders")
+@router.get("/admin/orders", response_model=PaginatedResponse)
 def admin_get_orders(
     current_user: User = Depends(get_current_admin_user),
     db: Session = Depends(get_db),
@@ -213,7 +213,9 @@ def admin_get_orders(
 ):
     skip = (page - 1) * page_size
     
-    query = db.query(PrizeExchangeOrder)
+    query = db.query(PrizeExchangeOrder).options(
+        joinedload(PrizeExchangeOrder.user)
+    )
     
     if status:
         query = query.filter(PrizeExchangeOrder.status == status)
@@ -230,15 +232,12 @@ def admin_get_orders(
         order_dict["username"] = order.user.username if order.user else None
         result.append(order_dict)
     
-    return {
-        "success": True,
-        "data": PaginatedResponse(
-            total=total,
-            page=page,
-            page_size=page_size,
-            data=result
-        )
-    }
+    return PaginatedResponse(
+        total=total,
+        page=page,
+        page_size=page_size,
+        data=result
+    )
 
 @router.put("/admin/orders/{order_id}", response_model=PrizeExchangeResponse)
 def admin_update_order(

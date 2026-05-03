@@ -976,7 +976,7 @@ const fetchShipmentOrders = async () => {
     }
     
     const response = await api.get('/prize-exchange/admin/orders', { params })
-    shipmentOrders.value = response.data.data.data
+    shipmentOrders.value = response.data.data
   } catch (err) {
     console.error('Failed to fetch shipment orders:', err)
   }

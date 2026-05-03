@@ -499,12 +499,19 @@ def get_my_lottery_history(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db)
 ):
-    query = db.query(LotteryRecord).filter(
+    count_query = db.query(LotteryRecord).filter(
+        LotteryRecord.user_id == current_user.id
+    )
+    total = count_query.count()
+    
+    query = db.query(LotteryRecord).options(
+        joinedload(LotteryRecord.lottery_type),
+        joinedload(LotteryRecord.user),
+        joinedload(LotteryRecord.exchange_order).joinedload(PrizeExchangeOrder.user)
+    ).filter(
         LotteryRecord.user_id == current_user.id
     )
     
-    total = query.count()
-    
     records = query.order_by(
         LotteryRecord.created_at.desc()
     ).offset(
@@ -515,46 +522,7 @@ def get_my_lottery_history(
         total=total,
         page=page,
         page_size=page_size,
-        data=[LotteryRecordResponse.from_orm(record) for record in records]
-    )
-
-@router.get("/records", response_model=PaginatedResponse)
-def get_all_lottery_records(
-    page: int = Query(1, ge=1),
-    page_size: int = Query(10, ge=1, le=100),
-    user_id: Optional[int] = None,
-    prize_id: Optional[int] = None,
-    start_date: Optional[str] = None,
-    end_date: Optional[str] = None,
-    current_user: User = Depends(get_current_admin_user),
-    db: Session = Depends(get_db)
-):
-    query = db.query(LotteryRecord)
-    
-    if user_id:
-        query = query.filter(LotteryRecord.user_id == user_id)
-    if prize_id:
-        query = query.filter(LotteryRecord.prize_id == prize_id)
-    if start_date:
-        start = datetime.strptime(start_date, "%Y-%m-%d")
-        query = query.filter(LotteryRecord.created_at >= start)
-    if end_date:
-        end = datetime.strptime(end_date, "%Y-%m-%d") + timedelta(days=1)
-        query = query.filter(LotteryRecord.created_at < end)
-    
-    total = query.count()
-    
-    records = query.order_by(
-        LotteryRecord.created_at.desc()
-    ).offset(
-        (page - 1) * page_size
-    ).limit(page_size).all()
-    
-    return PaginatedResponse(
-        total=total,
-        page=page,
-        page_size=page_size,
-        data=[LotteryRecordResponse.from_orm(record) for record in records]
+        data=[build_record_response(record) for record in records]
     )
 
 @router.get("/stats")
