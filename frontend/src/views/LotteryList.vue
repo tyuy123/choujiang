@@ -62,7 +62,7 @@
             <span class="checkin-icon">📅</span>
             <div class="checkin-text">
               <span class="checkin-title">每日签到</span>
-              <span class="checkin-hint">每天签到获得 100 钻石和 10 次免费抽奖机会</span>
+              <span class="checkin-hint">每天签到获得 {{ diamondsReward }} 钻石和 {{ lotteryCountReward }} 次免费抽奖机会</span>
             </div>
           </div>
           <button 
@@ -170,6 +170,9 @@ const showRankingModal = ref(false)
 const hasCheckedInToday = ref(false)
 const isCheckingIn = ref(false)
 
+const diamondsReward = ref(100)
+const lotteryCountReward = ref(10)
+
 const getStarStyle = (i: number) => {
   const left = Math.random() * 100
   const top = Math.random() * 100
@@ -239,6 +242,18 @@ const handleLoginSuccess = () => {
   userStore.refreshUserInfo()
 }
 
+const fetchCheckinConfig = async () => {
+  try {
+    const response = await api.get('/checkin/config')
+    if (response.data.success) {
+      diamondsReward.value = response.data.data.diamonds_reward
+      lotteryCountReward.value = response.data.data.lottery_count_reward
+    }
+  } catch (err) {
+    console.error('Failed to fetch checkin config:', err)
+  }
+}
+
 const fetchCheckinStatus = async () => {
   if (!userStore.isLoggedIn) {
     hasCheckedInToday.value = false
@@ -249,6 +264,8 @@ const fetchCheckinStatus = async () => {
     const response = await api.get<CheckinStatusResponse>('/checkin/status')
     if (response.data.success) {
       hasCheckedInToday.value = response.data.data.has_checked_in_today
+      diamondsReward.value = response.data.data.diamonds_reward
+      lotteryCountReward.value = response.data.data.lottery_count_reward
     }
   } catch (err) {
     console.error('Failed to fetch checkin status:', err)
@@ -300,6 +317,7 @@ watch(
 
 onMounted(() => {
   fetchLotteryTypes()
+  fetchCheckinConfig()
   userStore.refreshUserInfo().then(() => {
     if (userStore.isLoggedIn) {
       fetchCheckinStatus()

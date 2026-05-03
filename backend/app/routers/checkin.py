@@ -38,6 +38,20 @@ def get_checkin_config(db: Session):
 def get_today_date_str() -> str:
     return datetime.utcnow().strftime("%Y-%m-%d")
 
+@router.get("/config")
+def get_checkin_config_public(
+    db: Session = Depends(get_db)
+):
+    diamonds_reward, lottery_count_reward = get_checkin_config(db)
+    
+    return {
+        "success": True,
+        "data": {
+            "diamonds_reward": diamonds_reward,
+            "lottery_count_reward": lottery_count_reward
+        }
+    }
+
 @router.get("/status")
 def get_checkin_status(
     current_user: User = Depends(get_current_user),
