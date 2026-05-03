@@ -9,6 +9,7 @@
         <h1 class="logo glow-text">👤 个人中心</h1>
       </div>
       <div class="nav-right">
+        <router-link to="/prize-orders" class="nav-link">📦 我的订单</router-link>
         <router-link to="/lottery-list" class="nav-link">抽奖列表</router-link>
         <router-link v-if="userStore.isAdmin" to="/admin" class="nav-link">后台管理</router-link>
         <button @click="handleLogout" class="logout-button">退出</button>
@@ -123,14 +124,29 @@
             v-for="record in lotteryRecords" 
             :key="record.id" 
             class="history-item"
+            :class="{ 'exchanged': record.is_exchanged }"
           >
             <div class="record-left">
               <span class="record-prize">{{ getPrizeEmoji(record.prize_name) }} {{ record.prize_name }}</span>
               <span class="record-time">{{ formatTime(record.created_at) }}</span>
+              <span v-if="record.is_exchanged" class="exchanged-badge">已兑换</span>
             </div>
             <div class="record-right">
+              <template v-if="record.diamonds_earned > 0">
+                <span class="record-earned">+{{ record.diamonds_earned.toLocaleString() }}</span>
+              </template>
+              <template v-else-if="record.is_exchanged">
+                <span class="exchanged-text">已提交兑换</span>
+              </template>
+              <template v-else-if="record.prize_id">
+                <button 
+                  class="exchange-btn"
+                  @click="openExchangeModal(record)"
+                >
+                  🎁 兑换
+                </button>
+              </template>
               <span class="record-spent">-{{ record.diamonds_spent.toLocaleString() }}</span>
-              <span v-if="record.diamonds_earned > 0" class="record-earned">+{{ record.diamonds_earned.toLocaleString() }}</span>
             </div>
           </div>
         </div>
@@ -326,6 +342,126 @@
           <button class="cancel-btn" @click="closeBindInviterModal">取消</button>
           <button class="save-btn" @click="bindInviter" :disabled="isBinding || !inviteCodeInput">
             {{ isBinding ? '绑定中...' : '确认绑定' }}
+          </button>
+        </div>
+      </div>
+    </div>
+    
+    <div v-if="showExchangeModal" class="modal-overlay" @click.self="closeExchangeModal">
+      <div class="modal-content exchange-modal">
+        <div class="modal-header">
+          <h3>🎁 奖品兑换</h3>
+          <button class="close-btn" @click="closeExchangeModal">&times;</button>
+        </div>
+        
+        <div class="modal-body">
+          <div v-if="selectedPrize" class="prize-info-section">
+            <div class="prize-display">
+              <span class="prize-emoji">{{ getPrizeEmoji(selectedPrize.prize_name) }}</span>
+              <span class="prize-name">{{ selectedPrize.prize_name }}</span>
+            </div>
+          </div>
+          
+          <div class="form-section">
+            <div class="form-group">
+              <label class="form-label">收货人姓名 <span class="required">*</span></label>
+              <input 
+                type="text" 
+                v-model="exchangeForm.receiver_name"
+                class="form-input"
+                placeholder="请输入收货人姓名"
+                maxlength="50"
+              />
+            </div>
+            
+            <div class="form-group">
+              <label class="form-label">收货人电话 <span class="required">*</span></label>
+              <input 
+                type="text" 
+                v-model="exchangeForm.receiver_phone"
+                class="form-input"
+                placeholder="请输入手机号"
+                maxlength="11"
+              />
+            </div>
+            
+            <div class="form-group">
+              <label class="form-label">所在地区 <span class="required">*</span></label>
+              <div class="region-selects">
+                <select 
+                  v-model="exchangeForm.province" 
+                  class="form-select region-select"
+                  @change="onExchangeProvinceChange"
+                >
+                  <option value="">请选择省份</option>
+                  <option 
+                    v-for="province in provinceData" 
+                    :key="province.value" 
+                    :value="province.value"
+                  >
+                    {{ province.label }}
+                  </option>
+                </select>
+                <select 
+                  v-model="exchangeForm.city" 
+                  class="form-select region-select"
+                  @change="onExchangeCityChange"
+                  :disabled="!exchangeForm.province"
+                >
+                  <option value="">请选择城市</option>
+                  <option 
+                    v-for="city in exchangeCityData" 
+                    :key="city.value" 
+                    :value="city.value"
+                  >
+                    {{ city.label }}
+                  </option>
+                </select>
+                <select 
+                  v-model="exchangeForm.district" 
+                  class="form-select region-select"
+                  :disabled="!exchangeForm.city"
+                >
+                  <option value="">请选择区县</option>
+                  <option 
+                    v-for="district in exchangeDistrictData" 
+                    :key="district.value" 
+                    :value="district.value"
+                  >
+                    {{ district.label }}
+                  </option>
+                </select>
+              </div>
+            </div>
+            
+            <div class="form-group">
+              <label class="form-label">详细地址 <span class="required">*</span></label>
+              <input 
+                type="text" 
+                v-model="exchangeForm.address"
+                class="form-input"
+                placeholder="请输入详细地址，如街道、门牌号等"
+                maxlength="255"
+              />
+            </div>
+            
+            <div class="form-group">
+              <label class="form-label">邮编</label>
+              <input 
+                type="text" 
+                v-model="exchangeForm.postal_code"
+                class="form-input"
+                placeholder="请输入邮编（选填）"
+                maxlength="10"
+              />
+            </div>
+          </div>
+        </div>
+        
+        <div class="modal-footer">
+          <button class="cancel-btn" @click="closeExchangeModal">取消</button>
+          <button class="save-btn" @click="submitExchange" :disabled="isSubmittingExchange || !isExchangeFormValid">
+            {{ isSubmittingExchange ? '提交中...' : '确认兑换' }}
           </button>
         </div>
       </div>
@@ -609,6 +745,101 @@ const bindInviter = async () => {
     alert(err.response?.data?.detail || '绑定失败，请检查邀请码是否正确')
   } finally {
     isBinding.value = false
+  }
+}
+
+const showExchangeModal = ref(false)
+const selectedPrize = ref<LotteryRecordType | null>(null)
+const isSubmittingExchange = ref(false)
+
+const exchangeForm = ref({
+  lottery_record_id: 0,
+  receiver_name: '',
+  receiver_phone: '',
+  province: '',
+  city: '',
+  district: '',
+  address: '',
+  postal_code: ''
+})
+
+const exchangeCityData = ref<{ value: string; label: string }[]>([])
+const exchangeDistrictData = ref<{ value: string; label: string }[]>([])
+
+const isExchangeFormValid = computed(() => {
+  return (
+    exchangeForm.value.receiver_name.trim() !== '' &&
+    exchangeForm.value.receiver_phone.trim() !== '' &&
+    exchangeForm.value.province.trim() !== '' &&
+    exchangeForm.value.city.trim() !== '' &&
+    exchangeForm.value.district.trim() !== '' &&
+    exchangeForm.value.address.trim() !== ''
+  )
+})
+
+const initExchangeForm = () => {
+  const user = userStore.user
+  exchangeForm.value = {
+    lottery_record_id: selectedPrize.value?.id || 0,
+    receiver_name: user?.nickname || user?.username || '',
+    receiver_phone: user?.phone || '',
+    province: user?.province || '',
+    city: user?.city || '',
+    district: user?.district || '',
+    address: user?.address || '',
+    postal_code: ''
+  }
+  
+  if (exchangeForm.value.province) {
+    exchangeCityData.value = getCityData(exchangeForm.value.province)
+  }
+  if (exchangeForm.value.city) {
+    exchangeDistrictData.value = getDistrictData(exchangeForm.value.province, exchangeForm.value.city)
+  }
+}
+
+const openExchangeModal = (record: LotteryRecordType) => {
+  selectedPrize.value = record
+  initExchangeForm()
+  showExchangeModal.value = true
+}
+
+const closeExchangeModal = () => {
+  showExchangeModal.value = false
+  selectedPrize.value = null
+}
+
+const onExchangeProvinceChange = () => {
+  exchangeForm.value.city = ''
+  exchangeForm.value.district = ''
+  exchangeCityData.value = getCityData(exchangeForm.value.province)
+  exchangeDistrictData.value = []
+}
+
+const onExchangeCityChange = () => {
+  exchangeForm.value.district = ''
+  exchangeDistrictData.value = getDistrictData(exchangeForm.value.province, exchangeForm.value.city)
+}
+
+const submitExchange = async () => {
+  if (!isExchangeFormValid.value) {
+    alert('请填写完整的收货信息')
+    return
+  }
+  
+  isSubmittingExchange.value = true
+  try {
+    const response = await api.post('/prize-exchange', exchangeForm.value)
+    if (response.data) {
+      alert('兑换成功！您可以在"我的订单"中查看订单状态')
+      closeExchangeModal()
+      fetchLotteryRecords(1, false)
+    }
+  } catch (err: any) {
+    console.error('Failed to submit exchange:', err)
+    alert(err.response?.data?.detail || '兑换失败，请重试')
+  } finally {
+    isSubmittingExchange.value = false
   }
 }
 
@@ -1377,6 +1608,74 @@ onMounted(() => {
 .save-btn:disabled {
   opacity: 0.5;
   cursor: not-allowed;
+}
+
+.history-item.exchanged {
+  opacity: 0.6;
+}
+
+.exchanged-badge {
+  padding: 2px 8px;
+  background: rgba(107, 114, 128, 0.2);
+  color: #9ca3af;
+  border-radius: 8px;
+  font-size: 0.75rem;
+}
+
+.exchanged-text {
+  color: #9ca3af;
+  font-size: 0.85rem;
+}
+
+.exchange-btn {
+  padding: 6px 16px;
+  background: linear-gradient(135deg, #22c55e 0%, #16a34a 100%);
+  color: #fff;
+  border: none;
+  border-radius: 12px;
+  cursor: pointer;
+  font-size: 0.85rem;
+  transition: all 0.3s ease;
+  margin-bottom: 4px;
+}
+
+.exchange-btn:hover {
+  transform: scale(1.05);
+  box-shadow: 0 4px 15px rgba(34, 197, 94, 0.4);
+}
+
+.exchange-modal {
+  max-width: 500px;
+}
+
+.prize-info-section {
+  padding: 15px;
+  background: linear-gradient(135deg, rgba(255, 215, 0, 0.1) 0%, rgba(255, 140, 0, 0.1) 100%);
+  border-radius: 12px;
+  margin-bottom: 20px;
+  border: 1px solid rgba(255, 215, 0, 0.2);
+}
+
+.prize-display {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 15px;
+}
+
+.prize-display .prize-emoji {
+  font-size: 3rem;
+}
+
+.prize-display .prize-name {
+  color: #fff;
+  font-size: 1.2rem;
+  font-weight: 600;
+}
+
+.required {
+  color: #ff6b6b;
+  margin-left: 2px;
 }
 
 @media (max-width: 768px) {

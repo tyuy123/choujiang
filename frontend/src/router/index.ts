@@ -59,6 +59,12 @@ const routes: RouteRecordRaw[] = [
     name: 'LotteryHistory',
     component: () => import('../views/LotteryHistory.vue'),
     meta: { requiresAuth: true }
+  },
+  {
+    path: '/prize-orders',
+    name: 'PrizeOrders',
+    component: () => import('../views/PrizeOrders.vue'),
+    meta: { requiresAuth: true }
   }
 ]
 

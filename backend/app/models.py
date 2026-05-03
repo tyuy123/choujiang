@@ -23,6 +23,11 @@ class OrderStatus(enum.Enum):
     CANCELLED = "cancelled"
     REFUNDED = "refunded"
 
+class PrizeExchangeStatus(enum.Enum):
+    PENDING = "pending"
+    SHIPPED = "shipped"
+    RECEIVED = "received"
+
 class OperationType(enum.Enum):
     CREATE = "create"
     UPDATE = "update"
@@ -98,11 +103,13 @@ class LotteryRecord(Base):
     prize_emoji = Column(String(10), nullable=True)
     diamonds_spent = Column(Integer, default=1000)
     diamonds_earned = Column(Integer, default=0)
+    is_exchanged = Column(Boolean, default=False, index=True)
     created_at = Column(DateTime, default=datetime.utcnow)
     
     user = relationship("User", back_populates="lottery_records")
     lottery_type = relationship("LotteryType", back_populates="lottery_records")
     prize = relationship("Prize", back_populates="lottery_records")
+    exchange_order = relationship("PrizeExchangeOrder", uselist=False, back_populates="lottery_record")
 
 class DiamondTransaction(Base):
     __tablename__ = "diamond_transactions"
@@ -248,3 +255,39 @@ class DailyCheckin(Base):
     created_at = Column(DateTime, default=datetime.utcnow)
     
     user = relationship("User", backref="daily_checkins")
+
+class PrizeExchangeOrder(Base):
+    __tablename__ = "prize_exchange_orders"
+    
+    id = Column(Integer, primary_key=True, index=True)
+    order_no = Column(String(50), unique=True, index=True, nullable=False)
+    user_id = Column(Integer, ForeignKey("users.id"), nullable=False, index=True)
+    lottery_record_id = Column(Integer, ForeignKey("lottery_records.id"), nullable=False, unique=True)
+    
+    prize_id = Column(Integer, ForeignKey("prizes.id"), nullable=True)
+    prize_name = Column(String(100), nullable=False)
+    prize_emoji = Column(String(10), nullable=True)
+    
+    receiver_name = Column(String(50), nullable=False)
+    receiver_phone = Column(String(20), nullable=False)
+    province = Column(String(50), nullable=False)
+    city = Column(String(50), nullable=False)
+    district = Column(String(50), nullable=False)
+    address = Column(String(255), nullable=False)
+    postal_code = Column(String(10), nullable=True)
+    
+    status = Column(Enum(PrizeExchangeStatus), default=PrizeExchangeStatus.PENDING, index=True)
+    
+    logistics_company = Column(String(100), nullable=True)
+    logistics_no = Column(String(100), nullable=True)
+    
+    admin_note = Column(Text, nullable=True)
+    
+    created_at = Column(DateTime, default=datetime.utcnow, index=True)
+    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+    shipped_at = Column(DateTime, nullable=True)
+    received_at = Column(DateTime, nullable=True)
+    
+    user = relationship("User", backref="prize_exchange_orders")
+    lottery_record = relationship("LotteryRecord", back_populates="exchange_order")
+    prize = relationship("Prize")

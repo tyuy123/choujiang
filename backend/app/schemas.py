@@ -19,6 +19,11 @@ class OrderStatus(str, PyEnum):
     CANCELLED = "cancelled"
     REFUNDED = "refunded"
 
+class PrizeExchangeStatus(str, PyEnum):
+    PENDING = "pending"
+    SHIPPED = "shipped"
+    RECEIVED = "received"
+
 class OperationType(str, PyEnum):
     CREATE = "create"
     UPDATE = "update"
@@ -203,6 +208,7 @@ class LotteryRecordResponse(BaseModel):
     prize_emoji: Optional[str] = None
     diamonds_spent: int
     diamonds_earned: int
+    is_exchanged: bool = False
     created_at: datetime
     user: Optional[UserResponse] = None
     
@@ -511,3 +517,55 @@ class DashboardStats(BaseModel):
     age_stats: AgeStats
     region_stats: RegionStats
     lottery_type_stats: List[LotteryTypeStats]
+
+class PrizeExchangeCreate(BaseModel):
+    lottery_record_id: int = Field(..., description="抽奖记录ID")
+    receiver_name: str = Field(..., min_length=1, max_length=50, description="收货人姓名")
+    receiver_phone: str = Field(..., min_length=11, max_length=11, description="收货人电话")
+    province: str = Field(..., min_length=1, max_length=50, description="省份")
+    city: str = Field(..., min_length=1, max_length=50, description="城市")
+    district: str = Field(..., min_length=1, max_length=50, description="区县")
+    address: str = Field(..., min_length=1, max_length=255, description="详细地址")
+    postal_code: Optional[str] = Field(None, max_length=10, description="邮编")
+    
+    @validator('receiver_phone')
+    def validate_phone(cls, v):
+        if not v.isdigit():
+            raise ValueError('手机号必须为数字')
+        if not v.startswith(('13', '14', '15', '17', '18', '19')):
+            raise ValueError('请输入有效的手机号')
+        return v
+
+class PrizeExchangeResponse(BaseModel):
+    id: int
+    order_no: str
+    user_id: int
+    lottery_record_id: int
+    prize_id: Optional[int] = None
+    prize_name: str
+    prize_emoji: Optional[str] = None
+    receiver_name: str
+    receiver_phone: str
+    province: str
+    city: str
+    district: str
+    address: str
+    postal_code: Optional[str] = None
+    status: PrizeExchangeStatus
+    logistics_company: Optional[str] = None
+    logistics_no: Optional[str] = None
+    admin_note: Optional[str] = None
+    created_at: datetime
+    updated_at: datetime
+    shipped_at: Optional[datetime] = None
+    received_at: Optional[datetime] = None
+    username: Optional[str] = None
+    
+    class Config:
+        from_attributes = True
+
+class PrizeExchangeUpdate(BaseModel):
+    logistics_company: Optional[str] = Field(None, max_length=100, description="物流公司")
+    logistics_no: Optional[str] = Field(None, max_length=100, description="物流单号")
+    admin_note: Optional[str] = Field(None, description="管理员备注")
+    status: Optional[PrizeExchangeStatus] = Field(None, description="订单状态")
