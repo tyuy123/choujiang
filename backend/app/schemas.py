@@ -211,6 +211,7 @@ class LotteryRecordResponse(BaseModel):
     is_exchanged: bool = False
     created_at: datetime
     user: Optional[UserResponse] = None
+    exchange_order: Optional["PrizeExchangeResponse"] = None
     
     class Config:
         from_attributes = True

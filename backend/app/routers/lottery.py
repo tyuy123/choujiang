@@ -6,7 +6,7 @@ import random
 from datetime import datetime, timedelta
 from pydantic import BaseModel, Field
 from app.database import get_db
-from app.models import User, Prize, LotteryRecord, DiamondTransaction, SystemConfig, Order, LotteryType, OperationLog, JackpotSetting, JackpotNotice
+from app.models import User, Prize, LotteryRecord, DiamondTransaction, SystemConfig, Order, LotteryType, OperationLog, JackpotSetting, JackpotNotice, PrizeExchangeOrder
 from app.models import TransactionType, OrderStatus, OperationType
 from app.schemas import (
     LotteryResult, LotteryRecordResponse, PaginatedResponse, 
@@ -607,6 +607,7 @@ def build_record_response(record: LotteryRecord) -> dict:
         "prize_emoji": record.prize_emoji,
         "diamonds_spent": record.diamonds_spent,
         "diamonds_earned": record.diamonds_earned,
+        "is_exchanged": record.is_exchanged,
         "created_at": record.created_at,
         "user": {
             "id": record.user.id,
@@ -619,8 +620,37 @@ def build_record_response(record: LotteryRecord) -> dict:
             "nickname": record.user.nickname,
             "created_at": record.user.created_at,
             "updated_at": record.user.updated_at
-        } if record.user else None
+        } if record.user else None,
+        "exchange_order": None
     }
+    
+    if record.exchange_order:
+        response["exchange_order"] = {
+            "id": record.exchange_order.id,
+            "order_no": record.exchange_order.order_no,
+            "user_id": record.exchange_order.user_id,
+            "lottery_record_id": record.exchange_order.lottery_record_id,
+            "prize_id": record.exchange_order.prize_id,
+            "prize_name": record.exchange_order.prize_name,
+            "prize_emoji": record.exchange_order.prize_emoji,
+            "receiver_name": record.exchange_order.receiver_name,
+            "receiver_phone": record.exchange_order.receiver_phone,
+            "province": record.exchange_order.province,
+            "city": record.exchange_order.city,
+            "district": record.exchange_order.district,
+            "address": record.exchange_order.address,
+            "postal_code": record.exchange_order.postal_code,
+            "status": record.exchange_order.status.value if record.exchange_order.status else "pending",
+            "logistics_company": record.exchange_order.logistics_company,
+            "logistics_no": record.exchange_order.logistics_no,
+            "admin_note": record.exchange_order.admin_note,
+            "created_at": record.exchange_order.created_at,
+            "updated_at": record.exchange_order.updated_at,
+            "shipped_at": record.exchange_order.shipped_at,
+            "received_at": record.exchange_order.received_at,
+            "username": record.exchange_order.user.username if record.exchange_order.user else None
+        }
+    
     return response
 
 @router.get("/history", response_model=PaginatedResponse)
@@ -637,7 +667,8 @@ def get_my_lottery_history(
     
     query = db.query(LotteryRecord).options(
         joinedload(LotteryRecord.lottery_type),
-        joinedload(LotteryRecord.user)
+        joinedload(LotteryRecord.user),
+        joinedload(LotteryRecord.exchange_order).joinedload(PrizeExchangeOrder.user)
     ).filter(
         LotteryRecord.user_id == current_user.id
     )
@@ -683,7 +714,8 @@ def get_all_lottery_records(
     
     query = db.query(LotteryRecord).options(
         joinedload(LotteryRecord.lottery_type),
-        joinedload(LotteryRecord.user)
+        joinedload(LotteryRecord.user),
+        joinedload(LotteryRecord.exchange_order).joinedload(PrizeExchangeOrder.user)
     )
     
     if user_id:

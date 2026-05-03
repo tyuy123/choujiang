@@ -51,6 +51,7 @@ export interface LotteryRecord {
   is_exchanged: boolean
   created_at: string
   user?: User
+  exchange_order?: PrizeExchangeOrder
 }
 
 export interface LotteryResult {
