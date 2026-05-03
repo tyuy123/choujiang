@@ -37,8 +37,56 @@ export interface LotteryRecord {
   prize_emoji: string | null
   diamonds_spent: number
   diamonds_earned: number
+  is_exchanged: boolean
   created_at: string
   user?: User
+  exchange_order?: PrizeExchangeOrder
+}
+
+export type PrizeExchangeStatus = 'pending' | 'shipped' | 'received'
+
+export interface PrizeExchangeOrder {
+  id: number
+  order_no: string
+  user_id: number
+  lottery_record_id: number
+  prize_id: number | null
+  prize_name: string
+  prize_emoji: string | null
+  receiver_name: string
+  receiver_phone: string
+  province: string
+  city: string
+  district: string
+  address: string
+  postal_code: string | null
+  status: PrizeExchangeStatus
+  logistics_company: string | null
+  logistics_no: string | null
+  admin_note: string | null
+  created_at: string
+  updated_at: string
+  shipped_at: string | null
+  received_at: string | null
+  username?: string
+}
+
+export interface PrizeExchangeCreate {
+  lottery_record_id: number
+  receiver_name: string
+  receiver_phone: string
+  province: string
+  city: string
+  district: string
+  address: string
+  postal_code?: string
+}
+
+export interface PrizeExchangeUpdate {
+  logistics_company?: string
+  logistics_no?: string
+  admin_note?: string
+  status?: PrizeExchangeStatus
 }
 
 export interface SystemConfig {

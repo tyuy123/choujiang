@@ -38,6 +38,10 @@
         <span class="menu-icon">📋</span>
         <span>抽奖记录</span>
       </div>
+      <div class="menu-item" :class="{ active: activeTab === 'shipments' }" @click="activeTab = 'shipments'">
+        <span class="menu-icon">📦</span>
+        <span>发货管理</span>
+      </div>
       <div class="menu-item" :class="{ active: activeTab === 'ranking' }" @click="activeTab = 'ranking'">
         <span class="menu-icon">🏆</span>
         <span>排行榜</span>
@@ -390,11 +394,14 @@
                 <th>奖品</th>
                 <th>消耗钻石</th>
                 <th>获得钻石</th>
+                <th>兑换状态</th>
+                <th>发货状态</th>
                 <th>抽奖时间</th>
+                <th>操作</th>
               </tr>
             </thead>
             <tbody>
-              <tr v-for="record in records" :key="record.id">
+              <tr v-for="record in records" :key="record.id" :class="{ 'exchanged-row': record.is_exchanged }">
                 <td>{{ record.id }}</td>
                 <td>
                   <span class="user-info-cell">
@@ -419,7 +426,35 @@
                     {{ record.diamonds_earned.toLocaleString() }}
                   </span>
                 </td>
+                <td>
+                  <span class="status-badge" :class="record.is_exchanged ? 'exchanged' : 'not-exchanged'">
+                    {{ record.is_exchanged ? '已兑换' : '未兑换' }}
+                  </span>
+                </td>
+                <td>
+                  <template v-if="record.exchange_order">
+                    <span class="status-badge shipment-status" :class="getStatusBadgeClass(record.exchange_order.status)">
+                      {{ getStatusLabel(record.exchange_order.status) }}
+                    </span>
+                  </template>
+                  <template v-else>
+                    <span class="status-badge shipment-status no-order">
+                      -
+                    </span>
+                  </template>
+                </td>
                 <td>{{ formatTime(record.created_at) }}</td>
+                <td>
+                  <div class="action-buttons">
+                    <button 
+                      v-if="record.exchange_order"
+                      class="action-btn detail"
+                      @click="openShipmentDetail(record.exchange_order!)"
+                    >
+                      发货详情
+                    </button>
+                  </div>
+                </td>
               </tr>
             </tbody>
           </table>
@@ -441,6 +476,122 @@
           <button 
             @click="nextRecordPage"
             :disabled="records.length < recordPageSize"
+            class="page-btn"
+          >
+            下一页
+          </button>
+        </div>
+      </div>
+      
+      <div v-if="activeTab === 'shipments'" class="tab-content">
+        <h2 class="tab-title">📦 发货管理</h2>
+        
+        <div class="search-bar">
+          <input 
+            v-model="shipmentUserSearch" 
+            type="number" 
+            class="search-input" 
+            placeholder="用户ID..."
+          />
+          <select v-model="shipmentStatusFilter" class="filter-select" @change="searchShipmentOrders">
+            <option value="">全部状态</option>
+            <option value="pending">待发货</option>
+            <option value="shipped">已发货</option>
+            <option value="received">已收货</option>
+          </select>
+          <button class="search-btn" @click="searchShipmentOrders">搜索</button>
+        </div>
+        
+        <div class="table-container">
+          <table class="data-table shipments-table">
+            <thead>
+              <tr>
+                <th>订单号</th>
+                <th>用户ID</th>
+                <th>用户名</th>
+                <th>奖品</th>
+                <th>收货人</th>
+                <th>联系电话</th>
+                <th>收货地址</th>
+                <th>物流信息</th>
+                <th>状态</th>
+                <th>创建时间</th>
+                <th>操作</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr v-for="order in shipmentOrders" :key="order.id">
+                <td class="order-no">{{ order.order_no }}</td>
+                <td>{{ order.user_id }}</td>
+                <td>{{ order.username || '-' }}</td>
+                <td>
+                  <span class="prize-cell">
+                    <span class="prize-emoji">{{ order.prize_emoji || '🎁' }}</span>
+                    <span class="prize-name">{{ order.prize_name }}</span>
+                  </span>
+                </td>
+                <td>{{ order.receiver_name }}</td>
+                <td>{{ order.receiver_phone }}</td>
+                <td class="address-cell">
+                  <div class="address-full">
+                    {{ order.province }}{{ order.city }}{{ order.district }}{{ order.address }}
+                  </div>
+                  <div v-if="order.postal_code" class="postal-code">
+                    邮编: {{ order.postal_code }}
+                  </div>
+                </td>
+                <td class="logistics-cell">
+                  <template v-if="order.logistics_company && order.logistics_no">
+                    <div class="logistics-company">{{ order.logistics_company }}</div>
+                    <div class="logistics-no">{{ order.logistics_no }}</div>
+                  </template>
+                  <template v-else>
+                    <span class="no-logistics">未发货</span>
+                  </template>
+                </td>
+                <td>
+                  <span class="status-badge shipment-status" :class="getStatusBadgeClass(order.status)">
+                    {{ getStatusLabel(order.status) }}
+                  </span>
+                </td>
+                <td>{{ formatTime(order.created_at) }}</td>
+                <td>
+                  <div class="action-buttons">
+                    <button 
+                      class="action-btn detail"
+                      @click="openShipmentDetail(order)"
+                    >
+                      详情
+                    </button>
+                    <button 
+                      class="action-btn edit"
+                      @click="openShipmentEdit(order)"
+                    >
+                      {{ order.status === 'pending' ? '发货' : '编辑' }}
+                    </button>
+                  </div>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        
+        <div v-if="shipmentOrders.length === 0" class="empty-state">
+          暂无兑换订单
+        </div>
+        
+        <div class="pagination">
+          <button 
+            @click="() => { shipmentPage.value--; fetchShipmentOrders() }" 
+            :disabled="shipmentPage <= 1"
+            class="page-btn"
+          >
+            上一页
+          </button>
+          <span class="page-info">第 {{ shipmentPage }} 页</span>
+          <button 
+            @click="() => { shipmentPage.value++; fetchShipmentOrders() }"
+            :disabled="shipmentOrders.length < shipmentPageSize"
             class="page-btn"
           >
             下一页
@@ -2019,6 +2170,198 @@
         </div>
       </div>
     </div>
+    
+    <div v-if="showShipmentDetailModal" class="modal-overlay" @click.self="closeShipmentDetail">
+      <div class="modal-content shipment-detail-modal" @click.stop>
+        <h3 class="modal-title">📦 订单详情</h3>
+        
+        <template v-if="selectedShipmentOrder">
+          <div class="shipment-detail-content">
+            <div class="detail-section">
+              <h4 class="section-header">基本信息</h4>
+              <div class="detail-grid">
+                <div class="detail-item">
+                  <span class="detail-label">订单号:</span>
+                  <span class="detail-value order-no">{{ selectedShipmentOrder.order_no }}</span>
+                </div>
+                <div class="detail-item">
+                  <span class="detail-label">用户ID:</span>
+                  <span class="detail-value">{{ selectedShipmentOrder.user_id }}</span>
+                </div>
+                <div class="detail-item">
+                  <span class="detail-label">用户名:</span>
+                  <span class="detail-value">{{ selectedShipmentOrder.username || '-' }}</span>
+                </div>
+                <div class="detail-item">
+                  <span class="detail-label">状态:</span>
+                  <span class="status-badge shipment-status" :class="getStatusBadgeClass(selectedShipmentOrder.status)">
+                    {{ getStatusLabel(selectedShipmentOrder.status) }}
+                  </span>
+                </div>
+              </div>
+            </div>
+            
+            <div class="detail-section">
+              <h4 class="section-header">奖品信息</h4>
+              <div class="prize-detail">
+                <span class="prize-emoji-big">{{ selectedShipmentOrder.prize_emoji || '🎁' }}</span>
+                <span class="prize-name-big">{{ selectedShipmentOrder.prize_name }}</span>
+              </div>
+            </div>
+            
+            <div class="detail-section">
+              <h4 class="section-header">收货信息</h4>
+              <div class="detail-grid">
+                <div class="detail-item">
+                  <span class="detail-label">收货人:</span>
+                  <span class="detail-value">{{ selectedShipmentOrder.receiver_name }}</span>
+                </div>
+                <div class="detail-item">
+                  <span class="detail-label">联系电话:</span>
+                  <span class="detail-value">{{ selectedShipmentOrder.receiver_phone }}</span>
+                </div>
+                <div class="detail-item full-width">
+                  <span class="detail-label">收货地址:</span>
+                  <span class="detail-value address-full">
+                    {{ selectedShipmentOrder.province }}{{ selectedShipmentOrder.city }}{{ selectedShipmentOrder.district }}{{ selectedShipmentOrder.address }}
+                  </span>
+                </div>
+                <div class="detail-item" v-if="selectedShipmentOrder.postal_code">
+                  <span class="detail-label">邮编:</span>
+                  <span class="detail-value">{{ selectedShipmentOrder.postal_code }}</span>
+                </div>
+              </div>
+            </div>
+            
+            <div class="detail-section" v-if="selectedShipmentOrder.logistics_company || selectedShipmentOrder.logistics_no">
+              <h4 class="section-header">物流信息</h4>
+              <div class="detail-grid">
+                <div class="detail-item">
+                  <span class="detail-label">物流公司:</span>
+                  <span class="detail-value">{{ selectedShipmentOrder.logistics_company || '-' }}</span>
+                </div>
+                <div class="detail-item">
+                  <span class="detail-label">物流单号:</span>
+                  <span class="detail-value logistics-no">{{ selectedShipmentOrder.logistics_no || '-' }}</span>
+                </div>
+              </div>
+            </div>
+            
+            <div class="detail-section" v-if="selectedShipmentOrder.admin_note">
+              <h4 class="section-header">管理员备注</h4>
+              <div class="admin-note-content">
+                {{ selectedShipmentOrder.admin_note }}
+              </div>
+            </div>
+            
+            <div class="detail-section">
+              <h4 class="section-header">时间记录</h4>
+              <div class="detail-grid">
+                <div class="detail-item">
+                  <span class="detail-label">订单创建:</span>
+                  <span class="detail-value">{{ formatTime(selectedShipmentOrder.created_at) }}</span>
+                </div>
+                <div class="detail-item" v-if="selectedShipmentOrder.shipped_at">
+                  <span class="detail-label">发货时间:</span>
+                  <span class="detail-value">{{ formatTime(selectedShipmentOrder.shipped_at) }}</span>
+                </div>
+                <div class="detail-item" v-if="selectedShipmentOrder.received_at">
+                  <span class="detail-label">收货时间:</span>
+                  <span class="detail-value">{{ formatTime(selectedShipmentOrder.received_at) }}</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </template>
+        
+        <div class="modal-actions">
+          <button type="button" class="cancel-btn" @click="closeShipmentDetail">
+            关闭
+          </button>
+          <button 
+            v-if="selectedShipmentOrder"
+            type="button" 
+            class="submit-btn" 
+            @click="closeShipmentDetail(); openShipmentEdit(selectedShipmentOrder!)"
+          >
+            编辑
+          </button>
+        </div>
+      </div>
+    </div>
+    
+    <div v-if="showShipmentEditModal" class="modal-overlay" @click.self="closeShipmentEdit">
+      <div class="modal-content shipment-edit-modal" @click.stop>
+        <h3 class="modal-title">
+          {{ editingShipmentOrder?.status === 'pending' ? '📦 发货' : '✏️ 编辑订单' }}
+        </h3>
+        
+        <form @submit.prevent="saveShipmentEdit" class="shipment-edit-form">
+          <div class="form-group">
+            <label class="form-label">当前状态</label>
+            <div class="status-display">
+              <span 
+                class="status-badge shipment-status" 
+                :class="editingShipmentOrder ? getStatusBadgeClass(editingShipmentOrder.status) : ''"
+              >
+                {{ editingShipmentOrder ? getStatusLabel(editingShipmentOrder.status) : '' }}
+              </span>
+            </div>
+          </div>
+          
+          <div class="form-group">
+            <label class="form-label">修改状态</label>
+            <select v-model="shipmentEditForm.status" class="form-select">
+              <option value="pending">待发货</option>
+              <option value="shipped">已发货</option>
+              <option value="received">已收货</option>
+            </select>
+            <p class="form-hint">修改状态会自动记录时间</p>
+          </div>
+          
+          <div class="form-group">
+            <label class="form-label">物流公司</label>
+            <input 
+              type="text" 
+              v-model="shipmentEditForm.logistics_company"
+              class="form-input"
+              placeholder="例如: 顺丰速运、中通快递等"
+              maxlength="100"
+            />
+          </div>
+          
+          <div class="form-group">
+            <label class="form-label">物流单号</label>
+            <input 
+              type="text" 
+              v-model="shipmentEditForm.logistics_no"
+              class="form-input"
+              placeholder="请输入物流单号"
+              maxlength="100"
+            />
+          </div>
+          
+          <div class="form-group">
+            <label class="form-label">管理员备注</label>
+            <textarea 
+              v-model="shipmentEditForm.admin_note"
+              class="form-textarea"
+              placeholder="备注信息（可选）"
+              rows="3"
+            ></textarea>
+          </div>
+          
+          <div class="modal-actions">
+            <button type="button" class="cancel-btn" @click="closeShipmentEdit">
+              取消
+            </button>
+            <button type="submit" class="submit-btn">
+              保存
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
   </div>
 </template>
 
@@ -2028,7 +2371,8 @@ import { useRouter } from 'vue-router'
 import { useUserStore } from '../stores/userStore'
 import { 
   User, Prize, LotteryRecord, LotteryStats, SystemConfig, LotteryType, 
-  PaginatedResponse, RechargeOverview, UserRechargeStats, TrendStats, Order
+  PaginatedResponse, RechargeOverview, UserRechargeStats, TrendStats, Order,
+  PrizeExchangeOrder, PrizeExchangeStatus, PrizeExchangeUpdate
 } from '../types'
 import api from '../api'
 import Dashboard from '../components/Dashboard.vue'
@@ -2064,7 +2408,7 @@ const canManageUser = (targetUser: User) => {
   return true
 }
 
-const activeTab = ref<'stats' | 'dashboard' | 'users' | 'prizes' | 'records' | 'ranking' | 'recharge' | 'orders' | 'lottery-types' | 'configs' | 'grant-jackpot' | 'admin-users' | 'promotion' | 'all-admin-promotion' | 'commission'>('dashboard')
+const activeTab = ref<'stats' | 'dashboard' | 'users' | 'prizes' | 'records' | 'shipments' | 'ranking' | 'recharge' | 'orders' | 'lottery-types' | 'configs' | 'grant-jackpot' | 'admin-users' | 'promotion' | 'all-admin-promotion' | 'commission'>('dashboard')
 
 interface RankingUser {
   user_id: number
@@ -2252,6 +2596,119 @@ const editingConfigId = ref<number | null>(null)
 const editingConfigValue = ref<any>('')
 const configPage = ref(1)
 const configPageSize = 20
+
+const shipmentOrders = ref<PrizeExchangeOrder[]>([])
+const shipmentPage = ref(1)
+const shipmentPageSize = 10
+const shipmentStatusFilter = ref<PrizeExchangeStatus | ''>('')
+const shipmentUserSearch = ref('')
+
+const showShipmentDetailModal = ref(false)
+const selectedShipmentOrder = ref<PrizeExchangeOrder | null>(null)
+
+const showShipmentEditModal = ref(false)
+const editingShipmentOrder = ref<PrizeExchangeOrder | null>(null)
+const shipmentEditForm = ref({
+  logistics_company: '',
+  logistics_no: '',
+  admin_note: '',
+  status: 'pending' as PrizeExchangeStatus
+})
+
+const getStatusLabel = (status: PrizeExchangeStatus): string => {
+  const labels: Record<PrizeExchangeStatus, string> = {
+    pending: '待发货',
+    shipped: '已发货',
+    received: '已收货'
+  }
+  return labels[status] || '未知'
+}
+
+const getStatusBadgeClass = (status: PrizeExchangeStatus): string => {
+  const classes: Record<PrizeExchangeStatus, string> = {
+    pending: 'shipment-pending',
+    shipped: 'shipment-shipped',
+    received: 'shipment-received'
+  }
+  return classes[status] || 'shipment-pending'
+}
+
+const fetchShipmentOrders = async () => {
+  try {
+    const params: any = {
+      page: shipmentPage.value,
+      page_size: shipmentPageSize.value
+    }
+    if (shipmentStatusFilter.value) {
+      params.status = shipmentStatusFilter.value
+    }
+    if (shipmentUserSearch.value) {
+      params.user_id = parseInt(shipmentUserSearch.value)
+    }
+    
+    const response = await api.get('/prize-exchange/admin/orders', { params })
+    shipmentOrders.value = response.data.data.data
+  } catch (err) {
+    console.error('Failed to fetch shipment orders:', err)
+  }
+}
+
+const searchShipmentOrders = () => {
+  shipmentPage.value = 1
+  fetchShipmentOrders()
+}
+
+const openShipmentDetail = (order: PrizeExchangeOrder) => {
+  selectedShipmentOrder.value = order
+  showShipmentDetailModal.value = true
+}
+
+const closeShipmentDetail = () => {
+  showShipmentDetailModal.value = false
+  selectedShipmentOrder.value = null
+}
+
+const openShipmentEdit = (order: PrizeExchangeOrder) => {
+  editingShipmentOrder.value = order
+  shipmentEditForm.value = {
+    logistics_company: order.logistics_company || '',
+    logistics_no: order.logistics_no || '',
+    admin_note: order.admin_note || '',
+    status: order.status
+  }
+  showShipmentEditModal.value = true
+}
+
+const closeShipmentEdit = () => {
+  showShipmentEditModal.value = false
+  editingShipmentOrder.value = null
+  shipmentEditForm.value = {
+    logistics_company: '',
+    logistics_no: '',
+    admin_note: '',
+    status: 'pending'
+  }
+}
+
+const saveShipmentEdit = async () => {
+  if (!editingShipmentOrder.value) return
+  
+  try {
+    const response = await api.put(
+      `/prize-exchange/admin/orders/${editingShipmentOrder.value.id}`,
+      shipmentEditForm.value
+    )
+    if (response.data) {
+      alert('保存成功！')
+      closeShipmentEdit()
+      fetchShipmentOrders()
+      fetchRecords()
+    }
+  } catch (err: any) {
+    console.error('Failed to save shipment:', err)
+    alert(err.response?.data?.detail || '保存失败')
+  }
+}
 
 const grantUserSearch = ref('')
 const grantUserOptions = ref<User[]>([])
@@ -3296,6 +3753,7 @@ watch(activeTab, (newTab) => {
   if (newTab === 'users') fetchUsers()
   if (newTab === 'prizes') fetchPrizes()
   if (newTab === 'records') fetchRecords()
+  if (newTab === 'shipments') fetchShipmentOrders()
   if (newTab === 'ranking') {
     rankingActiveTab.value = 'overall'
     fetchRankingLotteryTypes()
@@ -5551,5 +6009,223 @@ onMounted(() => {
   padding: 30px;
   color: #666;
   font-size: 0.95rem;
+}
+
+.exchanged-row {
+  background: rgba(34, 197, 94, 0.08) !important;
+}
+
+.exchanged-row td {
+  border-top: 1px solid rgba(34, 197, 94, 0.2) !important;
+  border-bottom: 1px solid rgba(34, 197, 94, 0.2) !important;
+}
+
+.status-badge.exchanged {
+  background: rgba(34, 197, 94, 0.2);
+  color: #22c55e;
+}
+
+.status-badge.not-exchanged {
+  background: rgba(156, 163, 175, 0.2);
+  color: #9ca3af;
+}
+
+.shipment-status {
+  font-size: 0.8rem;
+  padding: 4px 10px;
+}
+
+.shipment-status.shipment-pending {
+  background: rgba(251, 191, 36, 0.2);
+  color: #fbbf24;
+}
+
+.shipment-status.shipment-shipped {
+  background: rgba(59, 130, 246, 0.2);
+  color: #3b82f6;
+}
+
+.shipment-status.shipment-received {
+  background: rgba(34, 197, 94, 0.2);
+  color: #22c55e;
+}
+
+.shipment-status.no-order {
+  background: rgba(156, 163, 175, 0.1);
+  color: #9ca3af;
+}
+
+.action-btn.detail {
+  background: rgba(59, 130, 246, 0.1);
+  color: #3b82f6;
+}
+
+.action-btn.detail:hover:not(:disabled) {
+  background: rgba(59, 130, 246, 0.2);
+}
+
+.shipments-table {
+  min-width: 1200px;
+}
+
+.shipments-table .order-no {
+  font-family: 'Consolas', 'Monaco', monospace;
+  font-size: 0.85rem;
+  color: #ffd700;
+  font-weight: 600;
+}
+
+.address-cell {
+  min-width: 180px;
+}
+
+.address-cell .address-full {
+  color: #e0e0e0;
+  font-size: 0.85rem;
+  line-height: 1.4;
+}
+
+.address-cell .postal-code {
+  color: #a0a0a0;
+  font-size: 0.75rem;
+  margin-top: 4px;
+}
+
+.logistics-cell {
+  min-width: 100px;
+}
+
+.logistics-cell .logistics-company {
+  color: #e0e0e0;
+  font-size: 0.85rem;
+}
+
+.logistics-cell .logistics-no {
+  color: #a0a0a0;
+  font-size: 0.75rem;
+  margin-top: 4px;
+  font-family: 'Consolas', 'Monaco', monospace;
+}
+
+.logistics-cell .no-logistics {
+  color: #9ca3af;
+  font-size: 0.85rem;
+}
+
+.shipment-detail-modal {
+  max-width: 600px;
+  max-height: 90vh;
+  overflow-y: auto;
+}
+
+.shipment-detail-content {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.shipment-detail-content .detail-section {
+  background: rgba(255, 255, 255, 0.03);
+  border-radius: 10px;
+  padding: 15px;
+  margin-bottom: 0;
+  border-bottom: none;
+}
+
+.section-header {
+  color: #ffd700;
+  font-size: 0.95rem;
+  font-weight: 600;
+  margin: 0 0 12px 0;
+  padding-bottom: 8px;
+  border-bottom: 1px solid rgba(255, 215, 0, 0.2);
+}
+
+.detail-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 10px 20px;
+}
+
+.shipment-detail-content .detail-item {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 0;
+  justify-content: flex-start;
+}
+
+.detail-item.full-width {
+  grid-column: 1 / -1;
+}
+
+.prize-detail {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.prize-emoji-big {
+  font-size: 2.5rem;
+}
+
+.prize-name-big {
+  color: #e0e0e0;
+  font-size: 1.1rem;
+  font-weight: 600;
+}
+
+.admin-note-content {
+  background: rgba(255, 255, 255, 0.05);
+  padding: 12px;
+  border-radius: 8px;
+  color: #e0e0e0;
+  font-size: 0.9rem;
+  line-height: 1.5;
+  white-space: pre-wrap;
+}
+
+.shipment-edit-modal {
+  max-width: 450px;
+}
+
+.shipment-edit-form {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.status-display {
+  display: flex;
+  align-items: center;
+}
+
+.form-select {
+  width: 100%;
+  padding: 12px 15px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 2px solid rgba(255, 255, 255, 0.1);
+  border-radius: 10px;
+  color: #fff;
+  font-size: 0.95rem;
+  cursor: pointer;
+  transition: all 0.3s ease;
+}
+
+.form-select:focus {
+  outline: none;
+  border-color: #ffd700;
+  background: rgba(255, 215, 0, 0.05);
+}
+
+.form-select option {
+  background: #1a1a2e;
+  color: #fff;
+}
+
+.form-hint {
+  color: #a0a0a0;
+  font-size: 0.8rem;
+  margin-top: 5px;
 }
 </style>
