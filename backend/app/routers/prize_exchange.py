@@ -13,7 +13,7 @@ from app.schemas import (
     PaginatedResponse,
     ApiResponse
 )
-from app.auth import get_current_user, get_current_admin
+from app.auth import get_current_user, get_current_admin_user
 
 router = APIRouter(prefix="/prize-exchange", tags=["奖品兑换"])
 
@@ -204,7 +204,7 @@ def confirm_receipt(
 
 @router.get("/admin/orders")
 def admin_get_orders(
-    current_user: User = Depends(get_current_admin),
+    current_user: User = Depends(get_current_admin_user),
     db: Session = Depends(get_db),
     status: PrizeExchangeStatus = None,
     user_id: int = None,
@@ -244,7 +244,7 @@ def admin_get_orders(
 def admin_update_order(
     order_id: int,
     update_data: PrizeExchangeUpdate,
-    current_user: User = Depends(get_current_admin),
+    current_user: User = Depends(get_current_admin_user),
     db: Session = Depends(get_db)
 ):
     order = db.query(PrizeExchangeOrder).filter(
