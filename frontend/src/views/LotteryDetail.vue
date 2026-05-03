@@ -27,6 +27,11 @@
       </div>
       <div class="nav-right">
         <template v-if="userStore.isLoggedIn">
+          <div class="user-lottery-count" v-if="userStore.lotteryCount > 0">
+            <span class="lottery-count-icon">🎁</span>
+            <span class="lottery-count-value">{{ userStore.lotteryCount.toLocaleString() }}</span>
+            <span class="lottery-count-label">免费次数</span>
+          </div>
           <div class="user-diamonds" @click="openPurchaseModal">
             <span class="diamonds-icon">💎</span>
             <span class="diamonds-value">{{ userStore.diamonds.toLocaleString() }}</span>
@@ -565,6 +570,7 @@ const handleSingleSpin = async () => {
     diamondsEarned.value = result.diamonds_earned
     
     userStore.updateDiamonds(result.remaining_diamonds)
+    userStore.updateLotteryCount(result.remaining_lottery_count)
     
     setTimeout(() => {
       isSpinning.value = false
@@ -582,6 +588,7 @@ const handleSingleSpin = async () => {
     diamondsEarned.value = result.diamonds_earned
     
     userStore.updateDiamonds(result.remaining_diamonds)
+    userStore.updateLotteryCount(result.remaining_lottery_count)
     
     setTimeout(() => {
       isSpinning.value = false
@@ -599,6 +606,7 @@ const handleSingleSpin = async () => {
     diamondsEarned.value = result.diamonds_earned
     
     userStore.updateDiamonds(result.remaining_diamonds)
+    userStore.updateLotteryCount(result.remaining_lottery_count)
     
     setTimeout(() => {
       isSpinning.value = false
@@ -616,6 +624,7 @@ const handleSingleSpin = async () => {
     diamondsEarned.value = result.diamonds_earned
     
     userStore.updateDiamonds(result.remaining_diamonds)
+    userStore.updateLotteryCount(result.remaining_lottery_count)
     
     setTimeout(() => {
       isSpinning.value = false
@@ -633,6 +642,7 @@ const handleSingleSpin = async () => {
     diamondsEarned.value = result.diamonds_earned
     
     userStore.updateDiamonds(result.remaining_diamonds)
+    userStore.updateLotteryCount(result.remaining_lottery_count)
     
     setTimeout(() => {
       isSpinning.value = false
@@ -678,6 +688,7 @@ const handleScratchStart = async () => {
     diamondsEarned.value = result.diamonds_earned
     
     userStore.updateDiamonds(result.remaining_diamonds)
+    userStore.updateLotteryCount(result.remaining_lottery_count)
     
   } catch (err: any) {
     scratchSpinning.value = false
@@ -734,6 +745,7 @@ const handleBoxStart = async () => {
     diamondsEarned.value = result.diamonds_earned
     
     userStore.updateDiamonds(result.remaining_diamonds)
+    userStore.updateLotteryCount(result.remaining_lottery_count)
     
   } catch (err: any) {
     boxSpinning.value = false
@@ -797,6 +809,7 @@ const handleBatchSpin = async (count: number) => {
     batchResult.value = result
     
     userStore.updateDiamonds(result.remaining_diamonds)
+    userStore.updateLotteryCount(result.remaining_lottery_count)
     
     setTimeout(() => {
       isSpinning.value = false
@@ -819,6 +832,7 @@ const handleBatchSpin = async (count: number) => {
     batchResult.value = result
     
     userStore.updateDiamonds(result.remaining_diamonds)
+    userStore.updateLotteryCount(result.remaining_lottery_count)
     
     setTimeout(() => {
       isSpinning.value = false
@@ -841,6 +855,7 @@ const handleBatchSpin = async (count: number) => {
     batchResult.value = result
     
     userStore.updateDiamonds(result.remaining_diamonds)
+    userStore.updateLotteryCount(result.remaining_lottery_count)
     
     setTimeout(() => {
       isSpinning.value = false
@@ -1046,6 +1061,42 @@ watch(() => route.params.id, () => {
 
 .nav-right {
   gap: 20px;
+}
+
+.user-lottery-count {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: linear-gradient(135deg, #11998e 0%, #38ef7d 100%);
+  padding: 10px 20px;
+  border-radius: 25px;
+  box-shadow: 0 0 15px rgba(17, 153, 142, 0.5);
+  transition: all 0.3s ease;
+  animation: pulseGreen 2s ease-in-out infinite;
+}
+
+@keyframes pulseGreen {
+  0%, 100% {
+    box-shadow: 0 0 15px rgba(17, 153, 142, 0.5);
+  }
+  50% {
+    box-shadow: 0 0 25px rgba(17, 153, 142, 0.8);
+  }
+}
+
+.lottery-count-icon {
+  font-size: 1.3rem;
+}
+
+.lottery-count-value {
+  font-size: 1.5rem;
+  font-weight: bold;
+  color: #fff;
+}
+
+.lottery-count-label {
+  color: #e0e0e0;
+  font-size: 0.9rem;
 }
 
 .user-diamonds {

@@ -218,6 +218,8 @@ class LotteryResult(BaseModel):
     diamonds_spent: int = 0
     diamonds_earned: int = 0
     remaining_diamonds: int = 0
+    remaining_lottery_count: int = 0
+    used_lottery_count: bool = False
     is_jackpot: bool = False
 
 class BatchLotteryRequest(BaseModel):
@@ -238,6 +240,8 @@ class BatchLotteryResult(BaseModel):
     total_diamonds_spent: int
     total_diamonds_earned: int
     remaining_diamonds: int
+    remaining_lottery_count: int = 0
+    used_lottery_count: int = 0
     prizes: List[BatchLotteryPrize]
     jackpot_prizes: List[BatchLotteryPrize]
 

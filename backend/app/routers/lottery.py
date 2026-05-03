@@ -156,11 +156,15 @@ def spin_lottery(
     lottery_type = get_lottery_type(db, lottery_type_id)
     spin_cost = get_spin_cost(db, lottery_type)
     
-    if current_user.diamonds < spin_cost:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="钻石不足，无法抽奖"
-        )
+    use_lottery_count = False
+    if current_user.lottery_count > 0:
+        use_lottery_count = True
+    else:
+        if current_user.diamonds < spin_cost:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="钻石和抽奖次数都不足，无法抽奖"
+            )
     
     available_prizes = get_available_prizes(db)
     if not available_prizes:
@@ -183,7 +187,14 @@ def spin_lottery(
         selected_prize = select_prize(available_prizes)
     
     balance_before = current_user.diamonds
-    current_user.diamonds -= spin_cost
+    lottery_count_before = current_user.lottery_count
+    
+    diamonds_spent_record = spin_cost
+    if use_lottery_count:
+        current_user.lottery_count -= 1
+        diamonds_spent_record = 0
+    else:
+        current_user.diamonds -= spin_cost
     
     diamonds_earned = 0
     if selected_prize.name == DIAMONDS_PRIZE_NAME:
@@ -193,16 +204,17 @@ def spin_lottery(
     if selected_prize.quantity > 0:
         selected_prize.quantity -= 1
     
-    spend_transaction = DiamondTransaction(
-        user_id=current_user.id,
-        transaction_type=TransactionType.LOTTERY_SPEND,
-        amount=spin_cost,
-        balance_before=balance_before,
-        balance_after=current_user.diamonds,
-        description=f"抽奖消耗钻石",
-        related_type="lottery"
-    )
-    db.add(spend_transaction)
+    if not use_lottery_count:
+        spend_transaction = DiamondTransaction(
+            user_id=current_user.id,
+            transaction_type=TransactionType.LOTTERY_SPEND,
+            amount=spin_cost,
+            balance_before=balance_before,
+            balance_after=current_user.diamonds,
+            description=f"抽奖消耗钻石",
+            related_type="lottery"
+        )
+        db.add(spend_transaction)
     
     if diamonds_earned > 0:
         win_transaction = DiamondTransaction(
@@ -228,7 +240,7 @@ def spin_lottery(
         prize_id=selected_prize.id,
         prize_name=selected_prize.name,
         prize_emoji=selected_prize.emoji,
-        diamonds_spent=spin_cost,
+        diamonds_spent=diamonds_spent_record,
         diamonds_earned=diamonds_earned
     )
     db.add(lottery_record)
@@ -251,7 +263,11 @@ def spin_lottery(
         db.add(jackpot_notice)
         db.commit()
     
-    message = f"恭喜获得 {selected_prize.name}！"
+    if use_lottery_count:
+        message = f"使用免费抽奖次数，恭喜获得 {selected_prize.name}！"
+    else:
+        message = f"恭喜获得 {selected_prize.name}！"
+    
     if is_forced_jackpot:
         message = f"🎉 恭喜中大奖！获得 {selected_prize.name}！"
     
@@ -261,9 +277,11 @@ def spin_lottery(
         prize_name=selected_prize.name,
         prize_emoji=selected_prize.emoji,
         prize_id=selected_prize.id,
-        diamonds_spent=spin_cost,
+        diamonds_spent=diamonds_spent_record,
         diamonds_earned=diamonds_earned,
         remaining_diamonds=current_user.diamonds,
+        remaining_lottery_count=current_user.lottery_count,
+        used_lottery_count=use_lottery_count,
         is_jackpot=is_jackpot
     )
 
@@ -278,9 +296,13 @@ def batch_spin_lottery(
     spin_cost = get_spin_cost(db, lottery_type)
     count = request.count
     
-    total_cost = spin_cost * count
+    available_lottery_count = current_user.lottery_count
+    use_count = min(count, available_lottery_count)
+    use_diamonds_count = count - use_count
     
-    if current_user.diamonds < total_cost:
+    total_cost = spin_cost * use_diamonds_count
+    
+    if use_diamonds_count > 0 and current_user.diamonds < total_cost:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail=f"钻石不足，需要 {total_cost} 钻石，当前仅有 {current_user.diamonds} 钻石"
@@ -297,8 +319,13 @@ def batch_spin_lottery(
     jackpot_prizes: List[BatchLotteryPrize] = []
     total_diamonds_earned = 0
     balance_before = current_user.diamonds
+    lottery_count_used = 0
     
-    current_user.diamonds -= total_cost
+    if use_count > 0:
+        current_user.lottery_count -= use_count
+    
+    if use_diamonds_count > 0:
+        current_user.diamonds -= total_cost
     
     for i in range(count):
         selected_prize = select_prize(available_prizes)
@@ -313,6 +340,10 @@ def batch_spin_lottery(
             selected_prize.quantity -= 1
         
         is_jackpot = check_is_jackpot(db, selected_prize)
+        
+        current_spent = 0
+        if i >= use_count:
+            current_spent = spin_cost
         
         prize_result = BatchLotteryPrize(
             index=i + 1,
@@ -333,21 +364,22 @@ def batch_spin_lottery(
             prize_id=selected_prize.id,
             prize_name=selected_prize.name,
             prize_emoji=selected_prize.emoji,
-            diamonds_spent=spin_cost,
+            diamonds_spent=current_spent,
             diamonds_earned=diamonds_earned
         )
         db.add(lottery_record)
     
-    spend_transaction = DiamondTransaction(
-        user_id=current_user.id,
-        transaction_type=TransactionType.LOTTERY_SPEND,
-        amount=total_cost,
-        balance_before=balance_before,
-        balance_after=current_user.diamonds,
-        description=f"批量抽奖消耗钻石，共 {count} 次",
-        related_type="lottery"
-    )
-    db.add(spend_transaction)
+    if total_cost > 0:
+        spend_transaction = DiamondTransaction(
+            user_id=current_user.id,
+            transaction_type=TransactionType.LOTTERY_SPEND,
+            amount=total_cost,
+            balance_before=balance_before,
+            balance_after=current_user.diamonds,
+            description=f"批量抽奖消耗钻石，共 {use_diamonds_count} 次（使用 {use_count} 次免费次数）",
+            related_type="lottery"
+        )
+        db.add(spend_transaction)
     
     if total_diamonds_earned > 0:
         win_transaction = DiamondTransaction(
@@ -379,9 +411,15 @@ def batch_spin_lottery(
         db.commit()
         
         jackpot_names = "、".join([p.prize_name for p in jackpot_prizes])
-        message = f"恭喜！在 {count} 次抽奖中获得大奖：{jackpot_names}！"
+        if use_count > 0:
+            message = f"恭喜！在 {count} 次抽奖（含 {use_count} 次免费）中获得大奖：{jackpot_names}！"
+        else:
+            message = f"恭喜！在 {count} 次抽奖中获得大奖：{jackpot_names}！"
     else:
-        message = f"完成 {count} 次抽奖，获得 {len(prizes)} 份奖品！"
+        if use_count > 0:
+            message = f"完成 {count} 次抽奖（含 {use_count} 次免费），获得 {len(prizes)} 份奖品！"
+        else:
+            message = f"完成 {count} 次抽奖，获得 {len(prizes)} 份奖品！"
     
     return BatchLotteryResult(
         success=True,
@@ -390,6 +428,8 @@ def batch_spin_lottery(
         total_diamonds_spent=total_cost,
         total_diamonds_earned=total_diamonds_earned,
         remaining_diamonds=current_user.diamonds,
+        remaining_lottery_count=current_user.lottery_count,
+        used_lottery_count=use_count,
         prizes=prizes,
         jackpot_prizes=jackpot_prizes
     )

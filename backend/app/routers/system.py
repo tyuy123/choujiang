@@ -841,6 +841,20 @@ def init_default_configs():
             "config_type": "decimal",
             "description": "佣金比例（0-1之间的小数，例如0.05表示5%），只有超级管理员可以修改",
             "is_editable": True
+        },
+        {
+            "config_key": "checkin.diamonds_reward",
+            "config_value": "100",
+            "config_type": "integer",
+            "description": "每日签到赠送的钻石数量",
+            "is_editable": True
+        },
+        {
+            "config_key": "checkin.lottery_count_reward",
+            "config_value": "10",
+            "config_type": "integer",
+            "description": "每日签到赠送的抽奖次数",
+            "is_editable": True
         }
     ]
     

@@ -15,6 +15,7 @@ class TransactionType(enum.Enum):
     COMMISSION = "commission"
     COMMISSION_WITHDRAW = "commission_withdraw"
     DAILY_CHECKIN = "daily_checkin"
+    LOTTERY_COUNT_REWARD = "lottery_count_reward"
 
 class OrderStatus(enum.Enum):
     PENDING = "pending"
@@ -42,6 +43,7 @@ class User(Base):
     phone = Column(String(20), unique=True, index=True, nullable=False)
     password_hash = Column(String(255), nullable=False)
     diamonds = Column(Integer, default=10000)
+    lottery_count = Column(Integer, default=0)
     is_active = Column(Boolean, default=True)
     is_admin = Column(Boolean, default=False)
     is_super_admin = Column(Boolean, default=False)
@@ -242,6 +244,7 @@ class DailyCheckin(Base):
     user_id = Column(Integer, ForeignKey("users.id"), nullable=False, index=True)
     checkin_date = Column(String(20), nullable=False, index=True)
     diamonds_reward = Column(Integer, nullable=False, default=100)
+    lottery_count_reward = Column(Integer, nullable=False, default=10)
     created_at = Column(DateTime, default=datetime.utcnow)
     
     user = relationship("User", backref="daily_checkins")

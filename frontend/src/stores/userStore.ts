@@ -12,6 +12,7 @@ export const useUserStore = defineStore('user', () => {
   const isLoggedIn = computed(() => !!token.value && !!user.value)
   const isAdmin = computed(() => user.value?.is_admin ?? false)
   const diamonds = computed(() => user.value?.diamonds ?? 0)
+  const lotteryCount = computed(() => user.value?.lottery_count ?? 0)
 
   const loadStoredUser = () => {
     const storedUser = localStorage.getItem('user')
@@ -105,6 +106,13 @@ export const useUserStore = defineStore('user', () => {
     }
   }
 
+  const updateLotteryCount = (newCount: number) => {
+    if (user.value) {
+      user.value.lottery_count = newCount
+      localStorage.setItem('user', JSON.stringify(user.value))
+    }
+  }
+
   return {
     user,
     token,
@@ -113,12 +121,14 @@ export const useUserStore = defineStore('user', () => {
     isLoggedIn,
     isAdmin,
     diamonds,
+    lotteryCount,
     loadStoredUser,
     login,
     register,
     purchaseDiamonds,
     logout,
     refreshUserInfo,
-    updateDiamonds
+    updateDiamonds,
+    updateLotteryCount
   }
 })

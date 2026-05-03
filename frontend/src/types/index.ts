@@ -3,6 +3,7 @@ export interface User {
   username: string
   phone: string
   diamonds: number
+  lottery_count: number
   is_active: boolean
   is_admin: boolean
   avatar: string | null
@@ -60,6 +61,8 @@ export interface LotteryResult {
   diamonds_spent: number
   diamonds_earned: number
   remaining_diamonds: number
+  remaining_lottery_count: number
+  used_lottery_count: boolean
   is_jackpot: boolean
 }
 
@@ -79,6 +82,8 @@ export interface BatchLotteryResult {
   total_diamonds_spent: number
   total_diamonds_earned: number
   remaining_diamonds: number
+  remaining_lottery_count: number
+  used_lottery_count: number
   prizes: BatchLotteryPrize[]
   jackpot_prizes: BatchLotteryPrize[]
 }
@@ -194,6 +199,8 @@ export interface CheckinStatusResponse {
     has_checked_in_today: boolean
     checkin_date: string
     diamonds_reward: number
+    lottery_count_reward: number
+    current_lottery_count: number
   }
 }
 
@@ -204,7 +211,9 @@ export interface CheckinResponse {
     checkin_id: number
     checkin_date: string
     diamonds_reward: number
-    new_balance: number
+    lottery_count_reward: number
+    new_diamonds_balance: number
+    new_lottery_count: number
   }
 }
 
